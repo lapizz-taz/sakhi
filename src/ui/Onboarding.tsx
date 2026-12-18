@@ -74,8 +74,10 @@ function Q({ n, total, onBack, onNext, title, sub, children, skip = true, label 
       {sub && <p className="ob-sub">{sub}</p>}
       {children}
       <div className="grow" />
-      <button className="ob-btn dark" onClick={onNext}>{label}</button>
-      {skip && <button className="ob-btn light" onClick={onNext}>Skip</button>}
+      <div className="ob-foot">
+        <button className="ob-btn dark" onClick={onNext}>{label}</button>
+        {skip && <button className="ob-btn light" onClick={onNext}>Skip</button>}
+      </div>
     </div>
   );
 }
