@@ -332,7 +332,7 @@ export function Onboarding({ initialLang, onDone }: { initialLang: Lang; onDone:
           <h1 className="center-t">Your forecast is ready</h1>
           <p className="ob-sub center-t">
             {f && !f.empty && f.phaseToday && f.nextPeriod
-              ? `Day ${f.cycleDay} of your cycle, in the ${t('ph_' + f.phaseToday).toLowerCase()} phase. Next period around ${fmtDate(f.nextPeriod.date, lang)}, give or take ${f.nextPeriod.plusMinus} days.`
+              ? `Day ${f.cycleDay} of your cycle, in the ${t('ph_' + f.phaseToday).toLowerCase()} phase. Next period around ${fmtDate(f.nextPeriod.date, lang)}, give or take ${f.nextPeriod.plusMinus} ${f.nextPeriod.plusMinus === 1 ? "day" : "days"}.`
               : 'Log your next period and Sakhi starts predicting.'}
           </p>
           {f && f.stats.n > 0 && !demo && <p className="ob-note center-t">Learned from the {f.stats.n + 1} period dates you gave.</p>}

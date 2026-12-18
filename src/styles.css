@@ -466,3 +466,62 @@ textarea.input { resize: none; }
 /* Onboarding buttons stay on screen: pinned to the bottom of the visible area */
 .ob-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; margin: 0 -24px calc(-1 * (var(--safe-bottom) + 32px)); padding: 16px 24px calc(var(--safe-bottom) + 16px); background: linear-gradient(180deg, rgb(248 205 205 / 0) 0%, #f9d3d0 28%); }
 .ob-peach { padding-bottom: calc(var(--safe-bottom) + 32px); }
+
+/* ===== Peach theme: the whole app uses the onboarding colours ===== */
+:root {
+  --bg: #fdeee4;
+  --lilac-page: var(--peach);
+  --sunk: #f8efe9;
+  --ink: #161312;
+  --ink-2: #5f554e;
+  --muted: #8a7d74;
+  --line: rgb(70 40 20 / .08);
+  --line-2: rgb(70 40 20 / .14);
+  --accent: #ef7f5c;
+  --accent-ink: #b44a27;
+  --accent-soft: #ffece2;
+  --bar: #fbdccb;
+  --mint-bg: linear-gradient(160deg, #ffe3dc, #f8b9ae);
+  --lilac-bg: linear-gradient(160deg, #ffeed6, #f9c79b);
+}
+.glass, .card { box-shadow: 0 6px 20px rgb(226 132 92 / .10); }
+.pbar.on { background: linear-gradient(180deg, #ffc49c, #ef8a5f); }
+.btn.outline { border-color: #f1d8ca; }
+.btn.outline.square { color: var(--accent-ink); border-color: #f4bfa6; }
+.tile2.lilac .icon-tile { color: #c0602f; }
+.tabbar { background: rgb(255 250 246 / .94); box-shadow: 0 16px 40px rgb(200 110 70 / .16); }
+.tab.on { color: #c9572f; background: linear-gradient(180deg, rgb(255 210 186 / .6), rgb(255 210 186 / 0)); }
+.tab-plus { background: radial-gradient(circle at 38% 30%, #ffd9a1 0%, #f7a062 55%, #ef8556 100%); box-shadow: 0 8px 20px rgb(232 128 84 / .40); }
+.tile:nth-child(1) { background: linear-gradient(160deg, #ffe6d2, #f9c3a0); }
+.tile:nth-child(2) { background: linear-gradient(160deg, #ffe0e4, #f7b8c2); }
+.tile:nth-child(3) { background: linear-gradient(160deg, #fff0cf, #f6d38f); }
+.tile:nth-child(4) { background: linear-gradient(160deg, #ffe9df, #f4c9b6); }
+.learn-tag { color: var(--accent-ink); background: var(--accent-soft); }
+.preg-bar i { background: linear-gradient(90deg, #ffc49c, #ef8a5f); }
+.art-tip { background: rgb(255 255 255 / .7); }
+.sheet .key { background: var(--sunk); }
+
+/* ===== PIN screen ===== */
+.lock { background: var(--peach); gap: 0; justify-content: space-between; padding: calc(var(--safe-top) + 32px) 24px calc(var(--safe-bottom) + 24px); }
+.lock-top { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 4vh; }
+.lock-badge { position: relative; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / .9), rgb(255 255 255 / 0) 70%); }
+.lock-name { font-size: 15px; font-weight: 500; letter-spacing: .2px; color: #7a6a60; display: inline-flex; align-items: center; gap: 6px; }
+.lock-name svg { width: 14px; height: 14px; }
+.lock .pinpad { flex: 1; justify-content: flex-end; max-width: 320px; }
+.lock .pinpad h2, .ob-peach .pinpad h2 { font-size: 22px; font-weight: 600; color: #141414; }
+.pinpad .muted.small { color: #7a6a60; margin: 0; }
+.lock .dots, .ob-peach .dots { gap: 16px; margin: 20px 0 4px; }
+.lock .dots i, .ob-peach .dots i { width: 14px; height: 14px; border: 0; background: rgb(255 255 255 / .9); box-shadow: inset 0 0 0 1.5px #f0c7b4; transition: background-color .15s, transform .15s; }
+.lock .dots i.on, .ob-peach .dots i.on { background: #ef7f5c; box-shadow: none; transform: scale(1.1); }
+.lock .keys, .ob-peach .keys { grid-template-columns: repeat(3, 1fr); width: 100%; gap: 12px; margin: 12px 0 8px; }
+.lock .key, .ob-peach .key { width: 100%; height: 60px; border: 0; background: #fff; font-size: 24px; font-weight: 500; color: #141414; box-shadow: 0 6px 16px rgb(226 132 92 / .12); transition: transform .1s, background-color .1s; }
+.lock .key:active, .ob-peach .key:active { transform: scale(.96); background: #fff4ee; }
+.lock .key[aria-label="Delete"], .ob-peach .key[aria-label="Delete"] { background: rgb(255 255 255 / .45); box-shadow: none; color: #5f554e; }
+.lock .key.ok, .ob-peach .key.ok { background: #141414; color: #fff; box-shadow: 0 8px 18px rgb(20 20 20 / .18); }
+.lock .key.ok.disabled, .ob-peach .key.ok.disabled { opacity: .3; }
+.lock .err { min-height: 18px; }
+.lock .link { color: #b44a27; margin-top: 4px; }
+.ob-peach > .pinpad { flex: 1; padding-top: 6vh; }
+.ob-peach > .pinpad .keys { margin-top: auto; margin-bottom: 0; }
+.ob-peach > .pinpad .muted.small { max-width: 300px; }
+.banner.ok { background: #e9f6ef; }
