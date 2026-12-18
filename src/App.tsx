@@ -89,7 +89,7 @@ function LockScreen({ lang, onUnlock, onErase }: { lang: Lang; onUnlock: (s: vau
         <div className="lock-badge"><Mascot size={88} mood="sleepy" /></div>
         <div className="lock-name"><Icon n="lock" size={14} />{t('app_name')}</div>
       </div>
-      <PinPad lang={lang} title={t('enter_pin')} hint="Your data is locked on this phone" busy={busy || waiting > 0}
+      <PinPad lang={lang} title={t('enter_pin')} hint="Your data is locked on this device" busy={busy || waiting > 0}
         error={waiting ? t('try_again_in', { n: waiting }) : busy ? t('unlocking') : err} onSubmit={submit}
         footer={<button className="link" onClick={() => setForgot(true)}>{t('forgot_pin')}</button>} />
       {forgot && (

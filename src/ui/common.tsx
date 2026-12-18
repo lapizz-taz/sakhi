@@ -11,8 +11,8 @@ export const PHASE_COLOR: Record<Phase, string> = {
 export function Mascot({ size = 64, mood = 'happy' }: { size?: number; mood?: 'happy' | 'sleepy' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <path d="M50 6 C50 6 18 42 18 62 a32 32 0 0 0 64 0 C82 42 50 6 50 6Z" fill="#F7906B" />
-      <path d="M50 14 C50 14 26 44 26 61 a24 24 0 0 0 20 23" fill="none" stroke="#FFC2A8" strokeWidth="5" strokeLinecap="round" opacity=".7" />
+      <path d="M50 6 C50 6 18 42 18 62 a32 32 0 0 0 64 0 C82 42 50 6 50 6Z" fill="#EE84B5" />
+      <path d="M50 14 C50 14 26 44 26 61 a24 24 0 0 0 20 23" fill="none" stroke="#FFC9E1" strokeWidth="5" strokeLinecap="round" opacity=".7" />
       <ellipse cx="34" cy="68" rx="6" ry="4" fill="#F25C6E" opacity=".45" />
       <ellipse cx="66" cy="68" rx="6" ry="4" fill="#F25C6E" opacity=".45" />
       {mood === 'happy' ? (
