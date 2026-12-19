@@ -123,21 +123,23 @@ export async function fetchStatus(l: { id: string; key: string }): Promise<Fetch
   }
 }
 
-const who = (s: SharedStatus) => s.name || 'Her';
+const who = (s: SharedStatus) => s.name || 'She';
+const poss = (s: SharedStatus) => (s.name ? `${s.name}'s` : 'Her');
+const nice = (iso: ISO) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /** Plain-language line for the partner, also used by the widget and notifications. */
 export function headline(s: SharedStatus, today = todayISO()): { big: string; small: string } {
-  const n = who(s);
+  const n = who(s), p = poss(s);
   if (s.pregnant) return { big: `${n} is pregnant`, small: 'Cycle sharing is paused' };
   if (s.periodNow && s.periodStart) {
     const d = diffDays(today, s.periodStart) + 1;
-    return { big: `${n}'s period: day ${d}`, small: 'Extra care goes a long way today' };
+    return { big: `${p} period: day ${d}`, small: 'Extra care goes a long way today' };
   }
-  if (s.late && s.late > 0) return { big: `${n}'s period is ${s.late} ${s.late === 1 ? 'day' : 'days'} late`, small: 'Late periods are common. Stress and travel can shift it' };
+  if (s.late && s.late > 0) return { big: `${p} period is ${s.late} ${s.late === 1 ? 'day' : 'days'} late`, small: 'Late periods are common. Stress and travel can shift it' };
   if (s.next) {
     const inDays = diffDays(s.next.date, today);
-    if (inDays <= 0) return { big: `${n}'s period may start today`, small: `Give or take ${s.next.plusMinus} ${s.next.plusMinus === 1 ? 'day' : 'days'}` };
-    return { big: `${n}'s period in ${inDays} ${inDays === 1 ? 'day' : 'days'}`, small: `Expected around ${s.next.date}, give or take ${s.next.plusMinus}` };
+    if (inDays <= 0) return { big: `${p} period may start today`, small: `Give or take ${s.next.plusMinus} ${s.next.plusMinus === 1 ? 'day' : 'days'}` };
+    return { big: `${p} period in ${inDays} ${inDays === 1 ? 'day' : 'days'}`, small: `Expected around ${nice(s.next.date)}, give or take ${s.next.plusMinus} ${s.next.plusMinus === 1 ? 'day' : 'days'}` };
   }
   return { big: `${n} is sharing with you`, small: 'Nothing to show yet' };
 }
@@ -151,17 +153,17 @@ async function clearPartnerNotes() {
 /** Called each time the partner app fetches fresh status. */
 export async function partnerNotify(prev: SharedStatus | undefined, s: SharedStatus) {
   if (!Capacitor.isNativePlatform()) return;
-  const p = await LocalNotifications.checkPermissions();
-  if (p.display !== 'granted') return;
+  const perm = await LocalNotifications.checkPermissions();
+  if (perm.display !== 'granted') return;
   await clearPartnerNotes();
-  const n = who(s);
+  const n = who(s), p = poss(s);
   const list = [];
-  if (s.periodNow && !prev?.periodNow) list.push({ id: 900, title: 'Sakhi', body: `${n}'s period started. A little extra care goes a long way.`, schedule: { at: new Date(Date.now() + 1500) } });
+  if (s.periodNow && !prev?.periodNow) list.push({ id: 900, title: 'Sakhi', body: `${p} period started. A little extra care goes a long way.`, schedule: { at: new Date(Date.now() + 1500) } });
   if (!s.periodNow && s.next && !s.pregnant) {
     const two = localDateAt(addDays(s.next.date, -2), '10:00');
     const day = localDateAt(s.next.date, '09:00');
-    if (two.getTime() > Date.now()) list.push({ id: 901, title: 'Sakhi', body: `${n}'s period is expected in about 2 days.`, schedule: { at: two, allowWhileIdle: true } });
-    if (day.getTime() > Date.now()) list.push({ id: 902, title: 'Sakhi', body: `${n}'s period may start today.`, schedule: { at: day, allowWhileIdle: true } });
+    if (two.getTime() > Date.now()) list.push({ id: 901, title: 'Sakhi', body: `${p} period is expected in about 2 days.`, schedule: { at: two, allowWhileIdle: true } });
+    if (day.getTime() > Date.now()) list.push({ id: 902, title: 'Sakhi', body: `${p} period may start today.`, schedule: { at: day, allowWhileIdle: true } });
   }
   if (s.note && s.note !== prev?.note) list.push({ id: 903, title: `${n} sent a note`, body: s.note, schedule: { at: new Date(Date.now() + 2500) } });
   if (list.length) await LocalNotifications.schedule({ notifications: list });
@@ -171,7 +173,7 @@ export async function setPartnerWidget(s: SharedStatus | null) {
   if (!s) return Preferences.remove({ key: 'sakhi.widget' });
   const h = headline(s);
   await Preferences.set({ key: 'sakhi.widget', value: JSON.stringify({
-    mode: 'partner', big: h.big, small: h.small, name: s.name || 'Her',
+    mode: 'partner', big: h.big, small: h.small, name: poss(s),
     periodNow: s.periodNow, periodStart: s.periodStart, next: s.pregnant ? undefined : s.next?.date,
   }) });
 }

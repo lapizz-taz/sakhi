@@ -10,7 +10,7 @@ interface Bio {
 const Native = registerPlugin<Bio>('SakhiBiometric');
 
 export async function bioStatus() {
-  if (!Capacitor.isNativePlatform()) return { available: false, enrolled: false, enabled: false };
+  if (!Capacitor.isNativePlatform()) return { available: false, enrolled: true, enabled: false };
   try { return await Native.status(); } catch { return { available: false, enrolled: false, enabled: false }; }
 }
 export const bioEnable = (pin: string) => Native.enable({ secret: pin });
