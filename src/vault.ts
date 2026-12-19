@@ -4,7 +4,7 @@
  * All health data lives in one JSON document, encrypted with AES-256-GCM. The key is derived
  * from the user's PIN with PBKDF2-SHA256 and is kept only in memory while the app is unlocked
  * (non-extractable CryptoKey). Storage is Android app-private SharedPreferences via Capacitor
- * Preferences (localStorage in a browser). Nothing is ever sent off the device.
+ * Preferences (localStorage in a browser). The vault never leaves the device (partner sharing sends only a separate, small encrypted status).
  */
 import { Preferences } from '@capacitor/preferences';
 import type { AppData, Lang } from './types';

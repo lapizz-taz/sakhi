@@ -104,7 +104,7 @@ export function PartnerJoin({ onJoined, onBack }: { onJoined: () => void; onBack
     onJoined();
   };
   return (
-    <div className="ob-peach">
+    <div className="onboard ob-peach">
       <div className="ob-screen q">
       <div className="ob-top"><button className="ob-back" onClick={onBack} aria-label="Back"><Icon n="left" size={20} /></button></div>
       <h1>Join as a partner</h1>
@@ -112,6 +112,7 @@ export function PartnerJoin({ onJoined, onBack }: { onJoined: () => void; onBack
       <textarea className="ob-input partner-paste" rows={4} placeholder="https://sakhi…/#partner=…" value={text} onChange={(e) => setText(e.target.value)} />
       {err && <p className="err">{err}</p>}
       <p className="ob-note">You only see what she chooses to share. She can stop sharing at any time.</p>
+      <div style={{ flex: 1 }} />
       <div className="ob-foot">
         <button className="ob-btn dark" disabled={busy} onClick={join}>{busy ? 'Connecting…' : 'Connect'}</button>
       </div>
