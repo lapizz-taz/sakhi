@@ -82,7 +82,7 @@ function Q({ n, total, onBack, onNext, title, sub, children, skip = true, label 
   );
 }
 
-export function Onboarding({ initialLang, onDone }: { initialLang: Lang; onDone: (data: AppData, pin: string) => Promise<void> }) {
+export function Onboarding({ initialLang, onDone, onPartner }: { initialLang: Lang; onDone: (data: AppData, pin: string) => Promise<void>; onPartner?: () => void }) {
   const lang = initialLang;
   const t = makeT(lang);
   const today = todayISO();
@@ -175,6 +175,7 @@ export function Onboarding({ initialLang, onDone }: { initialLang: Lang; onDone:
           <p className="ob-sub">A few questions about your body let Sakhi predict your cycle from day one. Everything is encrypted on this device, with no account.</p>
           <button className="ob-btn dark" onClick={next}>Get started</button>
           <button className="ob-btn light" onClick={next}>How privacy works</button>
+          {onPartner && <button className="link partner-entry" onClick={onPartner}>I'm a partner and have an invite</button>}
           {import.meta.env.DEV && (
             <button className="link tiny" onClick={async () => { const m = await import('../demo'); setDemo(m.demoData(lang)); setStep('pin'); }}>[dev] load demo history</button>
           )}

@@ -1,0 +1,95 @@
+// Sakhi partner-sharing relay.
+// The app encrypts what she chooses to share with a key that only travels inside the invite link,
+// so this server stores ciphertext it cannot read. Writes need a secret token; only its hash is kept.
+import http from 'node:http';
+import crypto from 'node:crypto';
+import pg from 'pg';
+
+const PORT = process.env.PORT || 10000;
+const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL?.includes('render.com') ? { rejectUnauthorized: false } : undefined, max: 4 });
+
+await db.query(`CREATE TABLE IF NOT EXISTS shares (
+  id TEXT PRIMARY KEY,
+  token_hash TEXT NOT NULL,
+  blob TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`);
+// Shares nobody has updated for 120 days are removed.
+setInterval(() => db.query(`DELETE FROM shares WHERE updated_at < now() - interval '120 days'`).catch(() => {}), 6 * 3600e3);
+
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const ID_RE = /^[A-Za-z0-9_-]{16,32}$/;
+const MAX = 16 * 1024;
+
+// Small per-IP limit: 60 requests a minute.
+const hits = new Map();
+setInterval(() => hits.clear(), 60e3);
+const limited = (ip) => { const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > 60; };
+
+function send(res, code, body) {
+  res.writeHead(code, {
+    'content-type': 'application/json',
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
+    'access-control-allow-headers': 'content-type,authorization',
+    'cache-control': 'no-store',
+  });
+  res.end(body === undefined ? '' : JSON.stringify(body));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > MAX) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch { reject(new Error('bad json')); } });
+    req.on('error', reject);
+  });
+}
+
+const tokenOf = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+const validBlob = (b) => typeof b === 'string' && b.length > 0 && b.length <= 12000;
+
+http.createServer(async (req, res) => {
+  try {
+    if (req.method === 'OPTIONS') return send(res, 204);
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/healthz') return send(res, 200, { ok: true });
+    if (limited(ip)) return send(res, 429, { error: 'slow down' });
+
+    if (url.pathname === '/api/shares' && req.method === 'POST') {
+      const { blob } = await readBody(req);
+      if (!validBlob(blob)) return send(res, 400, { error: 'bad blob' });
+      const id = crypto.randomBytes(12).toString('base64url');
+      const token = crypto.randomBytes(32).toString('base64url');
+      await db.query('INSERT INTO shares (id, token_hash, blob) VALUES ($1, $2, $3)', [id, sha(token), blob]);
+      return send(res, 201, { id, token });
+    }
+
+    const m = url.pathname.match(/^\/api\/shares\/([^/]+)$/);
+    if (m && ID_RE.test(m[1])) {
+      const id = m[1];
+      if (req.method === 'GET') {
+        const r = await db.query('SELECT blob, updated_at FROM shares WHERE id = $1', [id]);
+        if (!r.rowCount) return send(res, 404, { error: 'not shared' });
+        return send(res, 200, { blob: r.rows[0].blob, updatedAt: r.rows[0].updated_at });
+      }
+      const tok = tokenOf(req);
+      if (!tok) return send(res, 401, { error: 'no token' });
+      if (req.method === 'PUT') {
+        const { blob } = await readBody(req);
+        if (!validBlob(blob)) return send(res, 400, { error: 'bad blob' });
+        const r = await db.query('UPDATE shares SET blob = $1, updated_at = now() WHERE id = $2 AND token_hash = $3', [blob, id, sha(tok)]);
+        return r.rowCount ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not found' });
+      }
+      if (req.method === 'DELETE') {
+        await db.query('DELETE FROM shares WHERE id = $1 AND token_hash = $2', [id, sha(tok)]);
+        return send(res, 200, { ok: true });
+      }
+    }
+    send(res, 404, { error: 'not found' });
+  } catch (e) {
+    send(res, 400, { error: 'bad request' });
+  }
+}).listen(PORT, () => console.log('sakhi-share listening on', PORT));

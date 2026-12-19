@@ -82,6 +82,8 @@ export interface Settings {
   pregnancy?: { lmp: ISO };
   /** Show cycle day on the Android home-screen widget (stored unencrypted). */
   widget?: boolean;
+  /** Sharing a small status with a partner. Holds the invite key, so it stays inside the encrypted vault. */
+  partner?: import("./partner").PartnerShare;
 }
 
 export interface AppData {

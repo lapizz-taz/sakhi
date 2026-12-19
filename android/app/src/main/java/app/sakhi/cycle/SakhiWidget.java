@@ -35,7 +35,20 @@ public class SakhiWidget extends AppWidgetProvider {
             if (raw != null) {
                 JSONObject o = new JSONObject(raw);
                 LocalDate today = LocalDate.now();
-                if (o.optString("mode").equals("pregnancy")) {
+                if (o.optString("mode").equals("partner")) {
+                    String n = o.optString("name", "Her");
+                    big = o.optString("big", "Sakhi");
+                    small = o.optString("small", "");
+                    if (o.optBoolean("periodNow") && o.has("periodStart")) {
+                        long d = ChronoUnit.DAYS.between(LocalDate.parse(o.getString("periodStart")), today) + 1;
+                        big = n + "'s period: day " + d;
+                        small = "Open Sakhi for the latest";
+                    } else if (o.has("next")) {
+                        long in = ChronoUnit.DAYS.between(today, LocalDate.parse(o.getString("next")));
+                        big = in > 1 ? n + "'s period in " + in + " days" : in == 1 ? n + "'s period tomorrow" : n + "'s period may start";
+                        small = "Open Sakhi for the latest";
+                    }
+                } else if (o.optString("mode").equals("pregnancy")) {
                     long days = ChronoUnit.DAYS.between(LocalDate.parse(o.getString("lmp")), today);
                     big = "Week " + (days / 7);
                     small = "Pregnancy";

@@ -1,15 +1,17 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { localDigits } from '../i18n';
 import type { Profile, Reminders, Settings } from '../types';
 import { CONDITIONS, CONTRACEPTION, FLOWS_Q, PAIN_Q, REGULARITY, STAGES } from '../profileOptions';
 import { sendTest } from '../reminders';
 import * as vault from '../vault';
+import { bioDisable, bioEnable, bioStatus } from '../biometric';
 import { pickTextFile, shareFile } from '../files';
 import type { AppData } from '../types';
 import { Card, PinPad, Sheet, Stepper } from './common';
 import { useApp } from './ctx';
 import { Icon } from './icons';
 import { TopBar } from './Today';
+import { SharePartnerCard } from './Partner';
 
 function Row({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -39,7 +41,9 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
   const setS = (patch: Partial<Settings>) => update((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
   const setR = (patch: Partial<Reminders>) => setS({ reminders: { ...s.reminders, ...patch } });
   const days = (v: number) => t('days_n', { n: v });
-  const [pinStep, setPinStep] = useState<null | 'old' | 'new' | 'confirm'>(null);
+  const [pinStep, setPinStep] = useState<null | 'old' | 'new' | 'confirm' | 'bio'>(null);
+  const [bio, setBio] = useState<{ available: boolean; enrolled: boolean; enabled: boolean } | null>(null);
+  useEffect(() => { bioStatus().then(setBio); }, []);
   const [pins, setPins] = useState<{ old?: string; neu?: string }>({});
   const [pinErr, setPinErr] = useState('');
   const [del, setDel] = useState(false);
@@ -57,12 +61,23 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
   };
 
   const pinSubmit = async (p: string) => {
+    if (pinStep === 'bio') {
+      if (!(await vault.unlock(p))) { setPinErr(t('wrong_pin')); return; }
+      setPinStep(null);
+      try { await bioEnable(p); setBio({ ...bio!, enabled: true }); toast('Fingerprint unlock is on'); }
+      catch { toast('Fingerprint unlock was not turned on'); }
+      return;
+    }
     if (pinStep === 'old') { setPins({ old: p }); setPinStep('new'); setPinErr(''); }
     else if (pinStep === 'new') { setPins({ ...pins, neu: p }); setPinStep('confirm'); }
     else if (pinStep === 'confirm') {
       if (p !== pins.neu) { setPinErr(t('pin_mismatch')); setPinStep('new'); return; }
       const ok = await onChangePin(pins.old!, p);
-      if (ok) { toast(t('pin_changed')); setPinStep(null); setPins({}); }
+      if (ok) {
+        setPinStep(null); setPins({});
+        if (bio?.enabled) { await bioDisable(); setBio({ ...bio, enabled: false }); toast('PIN changed. Turn fingerprint unlock on again.'); }
+        else toast(t('pin_changed'));
+      }
       else { setPinErr(t('wrong_pin')); setPinStep('old'); }
     }
   };
@@ -178,6 +193,8 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
         </div>
       </Card>
 
+      <SharePartnerCard />
+
       <Card title={t('security')}>
         <Row label={t('auto_lock')}>
           <select className="input" value={s.autoLockSec} onChange={(e) => setS({ autoLockSec: +e.target.value })}>
@@ -186,6 +203,17 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
             <option value={300}>{t('after_5m')}</option>
           </select>
         </Row>
+        {bio?.available && (
+          <Row label="Fingerprint unlock" hint="Open Sakhi with your fingerprint or face. Your PIN still works.">
+            <Switch on={bio.enabled} onChange={async (v) => {
+              if (v) { setPinErr(''); setPinStep('bio'); }
+              else { await bioDisable(); setBio({ ...bio, enabled: false }); toast('Fingerprint unlock is off'); }
+            }} />
+          </Row>
+        )}
+        {bio && !bio.available && !bio.enrolled && (
+          <Row label="Fingerprint unlock" hint="Add a fingerprint in your phone's settings to use it here."><span className="muted tiny">Not set up</span></Row>
+        )}
         <div className="row gap mt">
           <button className="btn soft" onClick={() => { setPinErr(''); setPinStep('old'); }}><Icon n="key" size={18} />{t('change_pin')}</button>
           <button className="btn soft" onClick={lock}><Icon n="lock" size={18} />{t('lock_now')}</button>
@@ -206,8 +234,8 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
       {pinStep && (
         <Sheet onClose={() => setPinStep(null)}>
           <PinPad lang={lang} key={pinStep}
-            title={pinStep === 'old' ? t('current_pin') : pinStep === 'new' ? t('new_pin') : t('confirm_pin')}
-            hint={pinStep === 'new' ? t('pin_hint') : undefined} error={pinErr} onSubmit={pinSubmit}
+            title={pinStep === 'bio' ? 'Enter your PIN' : pinStep === 'old' ? t('current_pin') : pinStep === 'new' ? t('new_pin') : t('confirm_pin')}
+            hint={pinStep === 'new' ? t('pin_hint') : pinStep === 'bio' ? 'Then confirm with your fingerprint.' : undefined} error={pinErr} onSubmit={pinSubmit}
             footer={<button className="link" onClick={() => setPinStep(null)}>{t('cancel')}</button>} />
         </Sheet>
       )}

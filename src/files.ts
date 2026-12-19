@@ -27,3 +27,10 @@ export function pickTextFile(accept: string): Promise<string | null> {
     input.click();
   });
 }
+
+/** Opens the share sheet with text (Android), or the browser's share / clipboard. */
+export async function shareText(title: string, text: string): Promise<void> {
+  if (Capacitor.isNativePlatform()) { await Share.share({ title, text, dialogTitle: title }); return; }
+  if (navigator.share) { await navigator.share({ title, text }); return; }
+  throw new Error('no share');
+}

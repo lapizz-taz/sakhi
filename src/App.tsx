@@ -17,11 +17,16 @@ import { SettingsView } from './ui/SettingsView';
 import { Today } from './ui/Today';
 import { Icon, type IconName } from './ui/icons';
 import * as vault from './vault';
+import { PartnerHome, PartnerJoin } from './ui/Partner';
+import { buildStatus, getLink, parseInvite, pushShare, setLink } from './partner';
+import { bioDisable, bioStatus, bioUnlock } from './biometric';
 
 type State =
   | { k: 'loading' }
   | { k: 'onboard' }
   | { k: 'locked' }
+  | { k: 'partnerJoin' }
+  | { k: 'partner' }
   | { k: 'open'; session: vault.Session; data: AppData };
 
 export default function Root() {
@@ -32,14 +37,21 @@ export default function Root() {
     (async () => {
       const meta = await vault.getMeta();
       setLang(meta.lang);
-      setSt({ k: (await vault.hasVault()) ? 'locked' : 'onboard' });
+      const has = await vault.hasVault();
+      // An invite link opened in the browser: #partner=<id>.<key>
+      const inv = location.hash.includes('partner=') ? parseInvite(location.hash) : null;
+      if (inv && !has) { await setLink(inv); history.replaceState(null, '', location.pathname); setSt({ k: 'partner' }); return; }
+      if (!has && (await getLink())) { setSt({ k: 'partner' }); return; }
+      setSt({ k: has ? 'locked' : 'onboard' });
     })();
   }, []);
 
 
   if (st.k === 'loading') return <div className="splash"><Mascot size={96} /></div>;
+  if (st.k === 'partnerJoin') return <PartnerJoin onJoined={() => setSt({ k: 'partner' })} onBack={() => setSt({ k: 'onboard' })} />;
+  if (st.k === 'partner') return <PartnerHome onLeave={() => setSt({ k: 'onboard' })} />;
   if (st.k === 'onboard') {
-    return <Onboarding initialLang={lang} onDone={async (data, pin) => {
+    return <Onboarding initialLang={lang} onPartner={() => setSt({ k: 'partnerJoin' })} onDone={async (data, pin) => {
       const session = await vault.createSession(pin);
       await vault.save(session, data);
       await vault.setMeta({ lang: data.settings.lang, failed: 0, lockedUntil: 0 });
@@ -49,12 +61,12 @@ export default function Root() {
   }
   if (st.k === 'locked') {
     return <LockScreen lang={lang} onUnlock={(session, data) => { setLang(data.settings.lang); setSt({ k: 'open', session, data }); }}
-      onErase={async () => { await vault.eraseAll(); await cancelAll(); setSt({ k: 'onboard' }); }} />;
+      onErase={async () => { await vault.eraseAll(); await cancelAll(); await bioDisable(); setSt({ k: 'onboard' }); }} />;
   }
   return <Main key="main" session={st.session} initial={st.data}
     onLock={() => setSt({ k: 'locked' })}
     onLangChange={setLang}
-    onErase={async () => { await vault.eraseAll(); await cancelAll(); setSt({ k: 'onboard' }); }} />;
+    onErase={async () => { await vault.eraseAll(); await cancelAll(); await bioDisable(); setSt({ k: 'onboard' }); }} />;
 }
 
 function LockScreen({ lang, onUnlock, onErase }: { lang: Lang; onUnlock: (s: vault.Session, d: AppData) => void; onErase: () => void }) {
@@ -67,6 +79,22 @@ function LockScreen({ lang, onUnlock, onErase }: { lang: Lang; onUnlock: (s: vau
   useEffect(() => { vault.getMeta().then((m) => setUntil(m.lockedUntil)); }, []);
   useEffect(() => { if (until > now) { const id = setTimeout(() => setNow(Date.now()), 1000); return () => clearTimeout(id); } }, [until, now]);
   const waiting = until > now ? Math.ceil((until - now) / 1000) : 0;
+  const [bio, setBio] = useState(false);
+  const tryBio = async () => {
+    try {
+      const pin = await bioUnlock();
+      if (!pin) return;
+      setBusy(true); setErr('');
+      const res = await vault.unlock(pin);
+      setBusy(false);
+      if (res) { await vault.setMeta({ failed: 0, lockedUntil: 0 }); onUnlock(res.session, res.data); }
+      else { await bioDisable(); setBio(false); setErr('Fingerprint unlock was turned off. Use your PIN.'); }
+    } catch (e) {
+      setBusy(false);
+      if ((e as { code?: string }).code === 'INVALIDATED') { setBio(false); setErr('A new fingerprint was added. Use your PIN.'); }
+    }
+  };
+  useEffect(() => { bioStatus().then((s) => { if (s.enabled) { setBio(true); tryBio(); } }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (pin: string) => {
     if (waiting) return;
@@ -91,7 +119,10 @@ function LockScreen({ lang, onUnlock, onErase }: { lang: Lang; onUnlock: (s: vau
       </div>
       <PinPad lang={lang} title={t('enter_pin')} hint="Your data is locked on this device" busy={busy || waiting > 0}
         error={waiting ? t('try_again_in', { n: waiting }) : busy ? t('unlocking') : err} onSubmit={submit}
-        footer={<button className="link" onClick={() => setForgot(true)}>{t('forgot_pin')}</button>} />
+        footer={<div className="lock-foot">
+          {bio && <button className="bio-btn" onClick={tryBio} aria-label="Unlock with fingerprint"><Icon n="finger" size={22} />Use fingerprint</button>}
+          <button className="link" onClick={() => setForgot(true)}>{t('forgot_pin')}</button>
+        </div>} />
       {forgot && (
         <Sheet onClose={() => setForgot(false)} title={t('forgot_pin')}>
           <p className="small">{t('forgot_body')}</p>
@@ -142,6 +173,17 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
     : forecast.current && forecast.nextPeriod ? { mode: "cycle", start: forecast.current.start, next: forecast.nextPeriod.date, discreet: s.reminders.discreet } : null;
   const widgetKey = JSON.stringify(widgetData);
   useEffect(() => { vault.setWidget(widgetData); }, [widgetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Partner sharing: send the chosen status whenever it changes.
+  const shareSt = s.partner ? buildStatus(data, forecast, s.partner) : null;
+  const shareKey = shareSt ? JSON.stringify({ ...shareSt, updated: '' }) : '';
+  const lastSent = useRef('');
+  useEffect(() => {
+    if (!s.partner || !shareSt || shareKey === lastSent.current) return;
+    const sh = s.partner;
+    const id = setTimeout(async () => { if (await pushShare(sh, shareSt).catch(() => false)) lastSent.current = shareKey; }, 1500);
+    return () => clearTimeout(id);
+  }, [shareKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { onLangChange(lang); vault.setMeta({ lang }); }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
