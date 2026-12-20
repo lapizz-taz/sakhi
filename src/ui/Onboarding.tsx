@@ -6,7 +6,7 @@ import { fmtDate, makeT } from '../i18n';
 import { CONDITIONS, CONTRACEPTION, FLOWS_Q, GOALS, PAIN_Q, REGULARITY, SIGNS, STAGES, USUAL_MOODS, USUAL_SYMPTOMS } from '../profileOptions';
 import { ensurePermission } from '../reminders';
 import { defaultSettings, type AppData, type DayLog, type Lang, type Profile, type Reminders } from '../types';
-import { PinPad, Stepper } from './common';
+import { Guide, Mascot, PinPad, Stepper, type MascotMood } from './common';
 import { Icon } from './icons';
 
 const CYCLES: [string, number][] = [
@@ -58,8 +58,8 @@ function Multi<K extends string>({ opts, value, onChange }: { opts: [K, string][
 }
 
 /** One question screen: progress, title, explanation, answers, then Continue (and Skip when optional). */
-function Q({ n, total, onBack, onNext, title, sub, children, skip = true, label }: {
-  n: number; total: number; onBack: () => void; onNext: () => void; title: ReactNode; sub?: ReactNode; children: ReactNode; skip?: boolean; label: string;
+function Q({ n, total, onBack, onNext, title, sub, children, skip = true, label, guide }: {
+  guide?: [string, MascotMood?, string?]; n: number; total: number; onBack: () => void; onNext: () => void; title: ReactNode; sub?: ReactNode; children: ReactNode; skip?: boolean; label: string;
 }) {
   return (
     <div className="ob-screen q">
@@ -70,6 +70,7 @@ function Q({ n, total, onBack, onNext, title, sub, children, skip = true, label 
         </div>
         <span className="ob-count">{n}/{total}</span>
       </div>
+      {guide && <Guide line={guide[0]} mood={guide[1]} beat={guide[2]} />}
       <h1>{title}</h1>
       {sub && <p className="ob-sub">{sub}</p>}
       {children}
@@ -147,7 +148,38 @@ export function Onboarding({ initialLang, onDone, onPartner }: { initialLang: La
   const idx = ORDER.indexOf(step);
   const next = () => { let n = ORDER[idx + 1]; if (n === 'history' && !last) n = 'length'; setStep(n); window.scrollTo(0, 0); };
   const prev = () => { let n = ORDER[idx - 1]; if (n === 'history' && !last) n = 'last'; setStep(n); };
-  const qp = { n: QUESTIONS.indexOf(step) + 1, total: QUESTIONS.length, onBack: prev, onNext: next, label: t('continue') };
+  const who = name.trim();
+  const say = (): [string, MascotMood?, string?] => {
+    switch (step) {
+      case 'name': return who ? [`Nice to meet you, ${who}`, 'wink', 'named'] : ["Hi, I'm Sakhi. I'll walk you through this"];
+      case 'age': return birthYear ? ['Thanks. That helps me read your cycle'] : ['About two minutes left, I promise'];
+      case 'goal': return p.goal === 'conceive' ? ["I'll put your fertile days up front", 'wow']
+        : p.goal === 'symptoms' ? ["Let's find your patterns together"]
+        : p.goal === 'condition' ? ["I'll keep a close eye on things with you"]
+        : p.goal ? ["Good. I'll keep your dates clear"] : ['What would help you most?'];
+      case 'last': return last ? ['This one matters most. Thank you'] : ["That's okay. I'll start when you log your next period", 'care'];
+      case 'history': return prev2 ? ['Three dates. Now I can learn your real rhythm', 'wow']
+        : prev1 ? ['Great, that already helps a lot'] : ['Optional, but every date sharpens my guess'];
+      case 'length': return cyc === 5 ? ["No problem. I'll learn it as you log"]
+        : cyc === 4 ? ["Long cycles are common. I'll widen my ranges"] : ['Most cycles are 21 to 35 days'];
+      case 'regular': return p.regularity === 'irregular' ? ["Got it. I'll be honest about how sure I am", 'care']
+        : p.regularity === 'very' ? ['Lucky you. My guesses can be tight', 'wink'] : ['Every body has its own rhythm'];
+      case 'flow': return p.flow === 'very_heavy' ? ['Very heavy flow is worth telling a doctor about', 'care']
+        : p.flow ? ['Noted. I can spot changes over time'] : ['Think of your heaviest day'];
+      case 'pain': return p.pain === 'severe' ? ["I'm sorry. Pain like that deserves a check-up", 'care']
+        : p.pain === 'none' ? ['That is good to hear', 'wink'] : p.pain ? ["I'll show you what can help"] : ["Be honest, I won't judge"];
+      case 'bc': return p.contraception && !['none', 'condoms', 'iud_copper'].includes(p.contraception)
+        ? ["I'll read your cycle with that in mind"] : p.contraception ? ['Thanks, noted'] : ['This changes how I read your cycle'];
+      case 'stage': return p.stage && p.stage !== 'none' ? ["Cycles can wander for a while. I'll allow for it", 'care'] : ['Past halfway now'];
+      case 'cond': return (p.conditions ?? []).length ? ['Thank you for trusting me. This stays on your phone', 'care'] : ['Only you will ever see this'];
+      case 'symptoms': { const n = (p.usualSymptoms ?? []).length;
+        return n ? [`I'll watch for ${n === 1 ? 'that one' : `these ${n}`} in your logs`] : ['Pick any you often feel']; }
+      case 'signs': return (p.signs ?? []).length ? ['Body signs make me much more accurate', 'wow'] : ['Not tracking any yet is fine'];
+      case 'notify': return ['Last one. I only nudge you, never anyone else', 'wink'];
+      default: return [''];
+    }
+  };
+  const qp = { n: QUESTIONS.indexOf(step) + 1, total: QUESTIONS.length, onBack: prev, onNext: next, label: t('continue'), guide: say() };
 
   const f = data ? buildForecast(data.logs, data.settings, today) : null;
   const year = Number(today.slice(0, 4));
@@ -165,7 +197,7 @@ export function Onboarding({ initialLang, onDone, onPartner }: { initialLang: La
       {step === 'welcome' && (
         <div className="ob-screen">
           <div className="ob-art" aria-hidden="true">
-            <div className="ob-tile"><svg width="70" height="70" viewBox="0 0 24 24"><path d="M12 2.5S5 10.2 5 14.6a7 7 0 0 0 14 0C19 10.2 12 2.5 12 2.5z" fill="#f2667f" /><path d="M9.2 14.8a3 3 0 0 0 2.8 2.7" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" fill="none" /></svg></div>
+            <div className="ob-tile"><span className="ob-hello"><Mascot size={92} /></span></div>
             <span className="ob-orb o1"><Icon n="calendar" size={26} /></span>
             <span className="ob-orb o2"><Icon n="moon" size={30} /></span>
             <span className="ob-orb o3"><Icon n="lock" size={26} /></span>
@@ -322,14 +354,14 @@ export function Onboarding({ initialLang, onDone, onPartner }: { initialLang: La
       )}
       {step === 'building' && (
         <div className="ob-screen center">
-          <div className="ob-spin"><div className="ob-ball sm"><Icon n="calendar" size={34} /></div></div>
+          <div className="ob-think"><Mascot size={84} mood="sleepy" /></div>
           <h1>Building your forecast</h1>
           <p className="ob-sub">Working out your phases, next period and fertile window from your answers.</p>
         </div>
       )}
       {step === 'ready' && data && (
         <div className="ob-screen">
-          <div className="ob-ball sm done"><Icon n="check" size={34} sw={2.6} /></div>
+          <div className="ob-mascot-done"><Mascot size={84} mood="wow" /></div>
           <h1 className="center-t">Your forecast is ready</h1>
           <p className="ob-sub center-t">
             {f && !f.empty && f.phaseToday && f.nextPeriod
