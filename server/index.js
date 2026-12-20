@@ -101,4 +101,4 @@ http.createServer(async (req, res) => {
   } catch (e) {
     send(res, 400, { error: 'bad request' });
   }
-}).listen(PORT, () => console.log('sakhi-share listening on', PORT));
+}).listen(PORT, '0.0.0.0', () => console.log('sakhi-share listening on', PORT));
