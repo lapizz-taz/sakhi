@@ -84,6 +84,8 @@ export interface Settings {
   widget?: boolean;
   /** Sharing a small status with a partner. Holds the invite key, so it stays inside the encrypted vault. */
   partner?: import("./partner").PartnerShare;
+  /** Ask Sakhi (AI chat): her consent, and whether her cycle summary is sent with questions. */
+  ai?: import("./chat").AiSettings;
 }
 
 export interface AppData {
@@ -92,6 +94,8 @@ export interface AppData {
   logs: Record<ISO, DayLog>;
   meds: Medication[];
   settings: Settings;
+  /** Ask Sakhi conversation, kept only in the encrypted vault. */
+  chat?: import("./chat").ChatMsg[];
 }
 
 export const defaultSettings = (lang: Lang = 'en'): Settings => ({

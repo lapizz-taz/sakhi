@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AskCard } from './Chat';
 import { PHASES, type CyclePlan } from '../engine/cycle';
 import { addDays, diffDays } from '../engine/dates';
 import { fmtDate, fmtDateLong, fmtRange, localDigits } from '../i18n';
@@ -206,6 +207,7 @@ export function Today() {
           <button className="btn soft sm" onClick={() => update((d) => ({ ...d, settings: { ...d.settings, pregnancy: { lmp: c.start } } }))}>Turn on pregnancy mode</button></div>
       )}
       {f.lateDays > 0 && <div className="banner warn"><Icon n="alert" />{t('late_hint')}</div>}
+      <AskCard />
 
       <section className="glass">
         <div className="phase-now">

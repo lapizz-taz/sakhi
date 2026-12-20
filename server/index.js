@@ -38,10 +38,10 @@ function send(res, code, body) {
   res.end(body === undefined ? '' : JSON.stringify(body));
 }
 
-function readBody(req) {
+function readBody(req, max = MAX) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', (c) => { size += c.length; if (size > MAX) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
+    req.on('data', (c) => { size += c.length; if (size > max) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch { reject(new Error('bad json')); } });
     req.on('error', reject);
   });
@@ -55,8 +55,17 @@ http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') return send(res, 204);
     const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const url = new URL(req.url, 'http://x');
-    if (url.pathname === '/healthz') return send(res, 200, { ok: true });
+    if (url.pathname === '/healthz') return send(res, 200, { ok: true, chat: chatEnabled() });
     if (limited(ip)) return send(res, 429, { error: 'slow down' });
+
+    if (url.pathname === '/api/chat' && req.method === 'POST') {
+      if (!chatEnabled()) return send(res, 503, { error: 'unavailable' });
+      const parsed = parseChat(await readBody(req, 80 * 1024));
+      if (parsed.error) return send(res, 400, { error: parsed.error });
+      const lim = chatLimited(ip);
+      if (lim) return send(res, 429, { error: lim === 'hour' ? 'hour' : 'day' });
+      return streamChat(res, parsed, { 'access-control-allow-origin': '*' });
+    }
 
     if (url.pathname === '/api/shares' && req.method === 'POST') {
       const { blob } = await readBody(req);

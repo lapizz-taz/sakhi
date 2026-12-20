@@ -104,7 +104,7 @@ const en: Dict = {
   lock_now: 'Lock now', immediately: 'Immediately', after_1m: 'After 1 minute', after_5m: 'After 5 minutes',
   privacy_title: 'How your data is protected',
   privacy_1: 'Everything stays on this phone. Sakhi has no account and no analytics.',
-  privacy_2: 'Sakhi only goes online if you turn on partner sharing. Then it sends only the small status you choose, encrypted so the server cannot read it.',
+  privacy_2: 'Sakhi only goes online if you turn on partner sharing or Ask Sakhi. Partner sharing is encrypted so the server cannot read it. Ask Sakhi sends your question and a short cycle summary to an AI to answer, and nothing is stored.',
   privacy_3: 'Your data is encrypted with AES-256 using a key made from your PIN. Without the PIN it cannot be read.',
   privacy_4: 'Cloud backup is turned off for this app.',
   delete_all: 'Delete all data', delete_confirm: 'Every log and setting on this phone will be erased for good. Type DELETE to confirm.',

@@ -5,7 +5,14 @@
   "description": "Relay for Sakhi partner sharing. Stores only end-to-end encrypted blobs.",
   "type": "module",
   "main": "index.js",
-  "scripts": { "start": "node index.js" },
-  "engines": { "node": ">=20" },
-  "dependencies": { "pg": "^8.13.1" }
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "pg": "^8.13.1"
+  }
 }

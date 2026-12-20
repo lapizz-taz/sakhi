@@ -3,6 +3,7 @@ import { ARTICLES, type Article } from '../content/articles';
 import { useApp } from './ctx';
 import { Icon } from './icons';
 import { TopBar } from './Today';
+import { AskCard } from './Chat';
 
 /** Blog: short guides bundled with the app, so they open offline and nothing is fetched. */
 export function Learn() {
@@ -14,6 +15,7 @@ export function Learn() {
     <div className="screen">
       <TopBar title={t('learn')} />
       <p className="muted small learn-intro">{t('learn_sub')}</p>
+      <AskCard />
       <div className="learn-list">
         {ARTICLES.map((a) => (
           <button key={a.id} className="glass learn-item" onClick={() => { setOpen(a); window.scrollTo(0, 0); }}>

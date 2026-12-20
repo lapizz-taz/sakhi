@@ -12,7 +12,7 @@ export interface Ctx {
   today: ISO;
   forecast: Forecast;
   openLog: (iso: ISO) => void;
-  go: (tab: 'today' | 'calendar' | 'insights' | 'settings' | 'learn', opts?: { editPeriods?: boolean }) => void;
+  go: (tab: 'today' | 'calendar' | 'insights' | 'settings' | 'learn' | 'chat', opts?: { editPeriods?: boolean }) => void;
   calEdit: boolean;
   lock: () => void;
   toast: (msg: string) => void;

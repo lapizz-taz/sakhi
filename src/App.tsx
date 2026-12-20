@@ -11,6 +11,7 @@ import { Mascot, PinPad, Sheet } from './ui/common';
 import { AppCtx, cleanLog, type Ctx } from './ui/ctx';
 import { Insights } from './ui/Insights';
 import { Learn } from './ui/Learn';
+import { Chat } from './ui/Chat';
 import { LogSheet } from './ui/LogSheet';
 import { Onboarding } from './ui/Onboarding';
 import { SettingsView } from './ui/SettingsView';
@@ -136,7 +137,7 @@ function LockScreen({ lang, onUnlock, onErase }: { lang: Lang; onUnlock: (s: vau
   );
 }
 
-type Tab = 'today' | 'calendar' | 'insights' | 'settings' | 'learn';
+type Tab = 'today' | 'calendar' | 'insights' | 'settings' | 'learn' | 'chat';
 
 function Main({ session: initialSession, initial, onLock, onErase, onLangChange }: {
   session: vault.Session; initial: AppData; onLock: () => void; onErase: () => void; onLangChange: (l: Lang) => void;
@@ -256,11 +257,12 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
 
   return (
     <AppCtx.Provider value={ctx}>
-      <main className="app">
+      <main className={'app' + (tab === 'chat' ? ' chat-open' : '')}>
         {tab === 'today' && <Today />}
         {tab === 'calendar' && <CalendarView />}
         {tab === 'insights' && <Insights />}
         {tab === 'learn' && <Learn />}
+        {tab === 'chat' && <Chat />}
         {tab === 'settings' && (
           <SettingsView onDeleteAll={onErase} onChangePin={async (oldPin, newPin) => {
             const ok = await vault.unlock(oldPin);
@@ -272,7 +274,7 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
           }} />
         )}
       </main>
-      <nav className="tabbar">
+      {tab !== 'chat' && <nav className="tabbar">
         {tabs.map((x) => x.k === 'log' ? (
           <button key="log" className="tab-plus" onClick={() => setLogDay(today)} aria-label={x.label}><Icon n="plus" size={22} sw={2} /></button>
         ) : (
@@ -280,7 +282,7 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
             <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={FILLED[x.k]} /></svg><span className="tab-l">{x.label}</span>
           </button>
         ))}
-      </nav>
+      </nav>}
       {logDay && <LogSheet iso={logDay} onClose={() => setLogDay(null)} />}
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </AppCtx.Provider>
