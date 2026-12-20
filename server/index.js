@@ -4,6 +4,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import pg from 'pg';
+import { chatEnabled, parseChat, streamChat } from './chat.js';
 
 const PORT = process.env.PORT || 10000;
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL?.includes('render.com') ? { rejectUnauthorized: false } : undefined, max: 4 });
@@ -26,6 +27,20 @@ const MAX = 16 * 1024;
 const hits = new Map();
 setInterval(() => hits.clear(), 60e3);
 const limited = (ip) => { const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > 60; };
+
+// AI chat costs money per message, so it has its own limits: 30 messages an hour per IP,
+// and a daily cap for the whole server (CHAT_DAILY_CAP, default 1500).
+const chatHits = new Map();
+setInterval(() => chatHits.clear(), 3600e3);
+let chatDay = '', chatToday = 0;
+const chatLimited = (ip) => {
+  const day = new Date().toISOString().slice(0, 10);
+  if (day !== chatDay) { chatDay = day; chatToday = 0; }
+  const n = (chatHits.get(ip) || 0) + 1; chatHits.set(ip, n);
+  if (n > 30) return 'hour';
+  if (++chatToday > Number(process.env.CHAT_DAILY_CAP || 1500)) return 'day';
+  return '';
+};
 
 function send(res, code, body) {
   res.writeHead(code, {
