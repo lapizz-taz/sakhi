@@ -503,17 +503,3 @@ textarea.input { resize: none; }
 .partner-note { font-size: 15px; margin: 0; }
 .center-block { display: block; margin-left: auto; margin-right: auto; }
 .app.partner { padding-bottom: calc(var(--safe-bottom) + 32px); }
-
-/* Onboarding mascot guide */
-.guide { display: flex; align-items: flex-end; gap: 8px; margin: 4px 0 12px; }
-.guide-face { flex: none; display: block; animation: guide-hop .36s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 100%; }
-.guide-say { position: relative; margin: 0 0 6px; padding: 8px 12px; background: #fff; border-radius: var(--r) var(--r) var(--r) 2px;
-  color: #6e4a86; font-size: 13px; line-height: 1.35; box-shadow: 0 2px 8px rgb(150 90 190 / .12);
-  animation: guide-say .28s ease-out; }
-.ob-hello { display: block; transform: rotate(12deg); animation: guide-hop .5s cubic-bezier(.2,.8,.2,1) .2s both; }
-.ob-think { display: grid; place-items: center; margin-bottom: 16px; animation: guide-bob 1.4s ease-in-out infinite; }
-.ob-mascot-done { display: grid; place-items: center; margin: 8px 0 12px; animation: guide-hop .45s cubic-bezier(.2,.8,.2,1); }
-@keyframes guide-hop { 0% { transform: translateY(0) scale(1, 1); } 40% { transform: translateY(-6px) scale(.96, 1.04); } 100% { transform: none; } }
-@keyframes guide-say { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes guide-bob { 50% { transform: translateY(-5px); } }
-@media (prefers-reduced-motion: reduce) { .guide-face, .guide-say, .ob-hello, .ob-think, .ob-mascot-done { animation: none; } }

@@ -8,40 +8,28 @@ export const PHASE_COLOR: Record<Phase, string> = {
   menstrual: 'var(--menstrual)', follicular: 'var(--follicular)', ovulation: 'var(--ovulation)', luteal: 'var(--luteal)',
 };
 
-export type MascotMood = 'happy' | 'sleepy' | 'wink' | 'wow' | 'care';
-
-export function Mascot({ size = 64, mood = 'happy' }: { size?: number; mood?: MascotMood }) {
-  const ink = '#3B2A2A';
-  const eye = (cx: number) => <><circle cx={cx} cy="58" r="4" fill={ink} /><circle cx={cx + 1.3} cy="56.6" r="1.3" fill="#fff" /></>;
-  const shut = (x: number) => <path d={`M${x} 58 q5 4 10 0`} stroke={ink} strokeWidth="3" fill="none" strokeLinecap="round" />;
-  const blush = mood === 'wow' ? '.7' : '.45';
+export function Mascot({ size = 64, mood = 'happy' }: { size?: number; mood?: 'happy' | 'sleepy' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
       <path d="M50 6 C50 6 18 42 18 62 a32 32 0 0 0 64 0 C82 42 50 6 50 6Z" fill="#EE84B5" />
       <path d="M50 14 C50 14 26 44 26 61 a24 24 0 0 0 20 23" fill="none" stroke="#FFC9E1" strokeWidth="5" strokeLinecap="round" opacity=".7" />
-      <ellipse cx="34" cy="68" rx="6" ry="4" fill="#F25C6E" opacity={blush} />
-      <ellipse cx="66" cy="68" rx="6" ry="4" fill="#F25C6E" opacity={blush} />
-      {mood === 'sleepy' && <>{shut(35)}{shut(55)}</>}
-      {mood === 'wink' && <>{eye(40)}{shut(55)}</>}
-      {(mood === 'happy' || mood === 'wow' || mood === 'care') && <>{eye(40)}{eye(60)}</>}
-      {mood === 'care' && <>
-        <path d="M33 49 l9 -3" stroke={ink} strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M67 49 l-9 -3" stroke={ink} strokeWidth="2.6" strokeLinecap="round" />
-      </>}
-      {mood === 'wow' ? <ellipse cx="50" cy="71" rx="4" ry="5" fill={ink} />
-        : mood === 'care' ? <path d="M44 72 q6 -3 12 0" stroke={ink} strokeWidth="3" fill="none" strokeLinecap="round" />
-        : <path d="M44 69 q6 6 12 0" stroke={ink} strokeWidth="3" fill="none" strokeLinecap="round" />}
+      <ellipse cx="34" cy="68" rx="6" ry="4" fill="#F25C6E" opacity=".45" />
+      <ellipse cx="66" cy="68" rx="6" ry="4" fill="#F25C6E" opacity=".45" />
+      {mood === 'happy' ? (
+        <>
+          <circle cx="40" cy="58" r="4" fill="#3B2A2A" />
+          <circle cx="60" cy="58" r="4" fill="#3B2A2A" />
+          <circle cx="41.3" cy="56.6" r="1.3" fill="#fff" />
+          <circle cx="61.3" cy="56.6" r="1.3" fill="#fff" />
+        </>
+      ) : (
+        <>
+          <path d="M35 58 q5 4 10 0" stroke="#3B2A2A" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <path d="M55 58 q5 4 10 0" stroke="#3B2A2A" strokeWidth="3" fill="none" strokeLinecap="round" />
+        </>
+      )}
+      <path d="M44 69 q6 6 12 0" stroke="#3B2A2A" strokeWidth="3" fill="none" strokeLinecap="round" />
     </svg>
-  );
-}
-
-/** The mascot with a speech bubble. Face and bubble re-animate whenever the line changes. */
-export function Guide({ line, mood = 'happy', beat = line }: { line: string; mood?: MascotMood; beat?: string }) {
-  return (
-    <div className="guide" aria-live="polite">
-      <span className="guide-face" key={beat + mood}><Mascot size={44} mood={mood} /></span>
-      <p className="guide-say" key={beat}>{line}</p>
-    </div>
   );
 }
 
