@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -11,6 +11,7 @@ import { shareText } from '../files';
 import { Card, Mascot, Sheet } from './common';
 import { useApp } from './ctx';
 import { Icon } from './icons';
+import { UsCard, UsScreen, useRoom } from './Us';
 
 const PHASE: Record<string, { label: string; tip: string }> = {
   menstrual: { label: 'Period', tip: 'Cramps and tiredness are common. A heat pad, warm food and a little patience help.' },
@@ -127,6 +128,18 @@ export function PartnerHome({ onLeave }: { onLeave: () => void }) {
   const [state, setState] = useState<'idle' | 'loading' | 'offline' | 'stopped'>('loading');
   const [leave, setLeave] = useState(false);
   const [notif, setNotif] = useState<string>('granted');
+  const [us, setUs] = useState(false);
+  const creds = useMemo(() => (link ? { id: link.id, key: link.key } : null), [link?.id, link?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const room = useRoom(state === 'stopped' ? null : creds, 'partner', link?.myName, us, link?.noteWidget !== false);
+  if (link?.last?.name && !room.names.her) room.names.her = link.last.name;
+  const saveLink = async (patch: Partial<PartnerLink>) => { const l = await getLink(); if (!l) return; const nl = { ...l, ...patch }; await setLink(nl); setL(nl); };
+  const usRef = useRef(us);
+  usRef.current = us;
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const h = CapApp.addListener('backButton', () => { if (usRef.current) setUs(false); else CapApp.exitApp(); });
+    return () => { h.then((x) => x.remove()); };
+  }, []);
 
   const refresh = async () => {
     const l = await getLink();
@@ -150,6 +163,15 @@ export function PartnerHome({ onLeave }: { onLeave: () => void }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const s: SharedStatus | undefined = link?.last;
+  if (us && creds) {
+    return (
+      <main className="app partner chat-open">
+        <UsScreen room={room} me="partner" myName={link?.myName} onBack={() => setUs(false)}
+          onName={(n) => saveLink({ myName: n })}
+          widget={link?.noteWidget !== false} onWidget={(on) => saveLink({ noteWidget: on })} />
+      </main>
+    );
+  }
   const h = s ? headline(s) : null;
   const ph = s?.phase ? PHASE[s.phase] : null;
 
@@ -173,6 +195,7 @@ export function PartnerHome({ onLeave }: { onLeave: () => void }) {
             <p className="small">{h!.small}</p>
             {s.next && !s.periodNow && <p className="muted tiny">Predictions are estimates, not certainties.</p>}
           </div>
+          <UsCard room={room} me="partner" onOpen={() => setUs(true)} />
           {s.note && <Card title="Her note"><p className="partner-note">“{s.note}”</p></Card>}
           {(ph || s.mood) && (
             <Card title="Today">

@@ -5,4 +5,5 @@
     <string name="package_name">app.sakhi.cycle</string>
     <string name="custom_url_scheme">app.sakhi.cycle</string>
     <string name="widget_desc">Cycle day and next period</string>
+    <string name="note_widget_desc">Latest note or doodle from your partner</string>
 </resources>

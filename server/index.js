@@ -17,10 +17,22 @@ await db.query(`CREATE TABLE IF NOT EXISTS shares (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`);
+// The couple's room: encrypted notes, doodles and game moves from either side.
+// Only the two phones hold the key. Writes need a room token derived from that key; the first
+// authenticated request fixes its hash, after that only the same token works.
+await db.query('ALTER TABLE shares ADD COLUMN IF NOT EXISTS room_hash TEXT');
+await db.query(`CREATE TABLE IF NOT EXISTS room (
+  seq BIGSERIAL PRIMARY KEY,
+  share_id TEXT NOT NULL,
+  blob TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`);
+await db.query('CREATE INDEX IF NOT EXISTS room_share_seq ON room (share_id, seq)');
 await db.query('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
 { const r = await db.query("SELECT value FROM settings WHERE key = 'ai_provider'"); if (r.rowCount) setProvider(r.rows[0].value); }
 // Shares nobody has updated for 120 days are removed.
-setInterval(() => db.query(`DELETE FROM shares WHERE updated_at < now() - interval '120 days'`).catch(() => {}), 6 * 3600e3);
+setInterval(() => db.query(`DELETE FROM shares WHERE updated_at < now() - interval '120 days'`)
+  .then(() => db.query('DELETE FROM room WHERE share_id NOT IN (SELECT id FROM shares)')).catch(() => {}), 6 * 3600e3);
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const ID_RE = /^[A-Za-z0-9_-]{16,32}$/;
@@ -122,6 +134,31 @@ http.createServer(async (req, res) => {
       return send(res, 201, { id, token });
     }
 
+    const rm = url.pathname.match(/^\/api\/shares\/([^/]+)\/room$/);
+    if (rm && ID_RE.test(rm[1])) {
+      const id = rm[1], tok = tokenOf(req);
+      if (tok.length < 32) return send(res, 401, { error: 'no token' });
+      const r = await db.query('SELECT room_hash FROM shares WHERE id = $1', [id]);
+      if (!r.rowCount) return send(res, 404, { error: 'not shared' });
+      const h = sha(tok);
+      if (!r.rows[0].room_hash) await db.query('UPDATE shares SET room_hash = $1 WHERE id = $2 AND room_hash IS NULL', [h, id]);
+      else if (r.rows[0].room_hash !== h) return send(res, 403, { error: 'wrong token' });
+      if (req.method === 'GET') {
+        const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
+        const lim = Math.min(150, Math.max(1, Number(url.searchParams.get('limit')) || 150));
+        const q = await db.query('SELECT seq, blob, created_at FROM room WHERE share_id = $1 AND seq > $2 ORDER BY seq DESC LIMIT $3', [id, after, lim]);
+        return send(res, 200, { items: q.rows.reverse().map((x) => ({ seq: Number(x.seq), blob: x.blob, at: x.created_at })) });
+      }
+      if (req.method === 'POST') {
+        const { blob } = await readBody(req, 200 * 1024);
+        if (typeof blob !== 'string' || !blob || blob.length > 160000) return send(res, 400, { error: 'bad blob' });
+        const q = await db.query('INSERT INTO room (share_id, blob) VALUES ($1, $2) RETURNING seq, created_at', [id, blob]);
+        // Keep the latest 150 items per couple.
+        await db.query('DELETE FROM room WHERE share_id = $1 AND seq <= (SELECT seq FROM room WHERE share_id = $1 ORDER BY seq DESC OFFSET 150 LIMIT 1)', [id]);
+        return send(res, 201, { seq: Number(q.rows[0].seq), at: q.rows[0].created_at });
+      }
+    }
+
     const m = url.pathname.match(/^\/api\/shares\/([^/]+)$/);
     if (m && ID_RE.test(m[1])) {
       const id = m[1];
@@ -139,7 +176,8 @@ http.createServer(async (req, res) => {
         return r.rowCount ? send(res, 200, { ok: true }) : send(res, 404, { error: 'not found' });
       }
       if (req.method === 'DELETE') {
-        await db.query('DELETE FROM shares WHERE id = $1 AND token_hash = $2', [id, sha(tok)]);
+        const d = await db.query('DELETE FROM shares WHERE id = $1 AND token_hash = $2', [id, sha(tok)]);
+        if (d.rowCount) await db.query('DELETE FROM room WHERE share_id = $1', [id]);
         return send(res, 200, { ok: true });
       }
     }

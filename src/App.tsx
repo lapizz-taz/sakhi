@@ -12,6 +12,7 @@ import { AppCtx, cleanLog, type Ctx } from './ui/ctx';
 import { Insights } from './ui/Insights';
 import { Learn } from './ui/Learn';
 import { Chat } from './ui/Chat';
+import { UsScreen, useRoom } from './ui/Us';
 import { LogSheet } from './ui/LogSheet';
 import { Onboarding } from './ui/Onboarding';
 import { SettingsView } from './ui/SettingsView';
@@ -137,7 +138,7 @@ function LockScreen({ lang, onUnlock, onErase }: { lang: Lang; onUnlock: (s: vau
   );
 }
 
-type Tab = 'today' | 'calendar' | 'insights' | 'settings' | 'learn' | 'chat';
+type Tab = 'today' | 'calendar' | 'insights' | 'settings' | 'learn' | 'chat' | 'us';
 
 function Main({ session: initialSession, initial, onLock, onErase, onLangChange }: {
   session: vault.Session; initial: AppData; onLock: () => void; onErase: () => void; onLangChange: (l: Lang) => void;
@@ -185,6 +186,10 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
     const id = setTimeout(async () => { if (await pushShare(sh, shareSt).catch(() => false)) lastSent.current = shareKey; }, 1500);
     return () => clearTimeout(id);
   }, [shareKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The couple's room (notes, doodles, games) lives on the partner share.
+  const roomCreds = useMemo(() => (s.partner ? { id: s.partner.id, key: s.partner.key } : null), [s.partner?.id, s.partner?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const room = useRoom(roomCreds, 'her', s.name, tab === 'us', !!s.partner?.noteWidget);
 
   useEffect(() => { onLangChange(lang); vault.setMeta({ lang }); }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -239,6 +244,7 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
     go: (k, o) => { setCalEdit(!!o?.editPeriods); setTab(k); window.scrollTo(0, 0); },
     calEdit,
     lock: () => lockRef.current(),
+    room: s.partner ? room : null,
   };
 
   const FILLED: Record<string, string> = {
@@ -257,12 +263,16 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
 
   return (
     <AppCtx.Provider value={ctx}>
-      <main className={'app' + (tab === 'chat' ? ' chat-open' : '')}>
+      <main className={'app' + (tab === 'chat' || tab === 'us' ? ' chat-open' : '')}>
         {tab === 'today' && <Today />}
         {tab === 'calendar' && <CalendarView />}
         {tab === 'insights' && <Insights />}
         {tab === 'learn' && <Learn />}
         {tab === 'chat' && <Chat />}
+        {tab === 'us' && s.partner && (
+          <UsScreen room={room} me="her" myName={s.name} onBack={() => setTab('today')} widget={!!s.partner.noteWidget}
+            onWidget={(on) => update((d) => ({ ...d, settings: { ...d.settings, partner: d.settings.partner && { ...d.settings.partner, noteWidget: on } } }))} />
+        )}
         {tab === 'settings' && (
           <SettingsView onDeleteAll={onErase} onChangePin={async (oldPin, newPin) => {
             const ok = await vault.unlock(oldPin);
@@ -274,7 +284,7 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
           }} />
         )}
       </main>
-      {tab !== 'chat' && <nav className="tabbar">
+      {tab !== 'chat' && tab !== 'us' && <nav className="tabbar">
         {tabs.map((x) => x.k === 'log' ? (
           <button key="log" className="tab-plus" onClick={() => setLogDay(today)} aria-label={x.label}><Icon n="plus" size={22} sw={2} /></button>
         ) : (

@@ -17,5 +17,6 @@ public class MainActivity extends BridgeActivity {
     public void onPause() {
         super.onPause();
         SakhiWidget.refresh(this);
+        SakhiNoteWidget.refresh(this);
     }
 }

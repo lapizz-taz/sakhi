@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { AppData, DayLog, ISO, Lang } from '../types';
 import type { Forecast } from '../engine/cycle';
 import type { T } from '../i18n';
+import type { Room } from './Us';
 
 export interface Ctx {
   data: AppData;
@@ -12,10 +13,12 @@ export interface Ctx {
   today: ISO;
   forecast: Forecast;
   openLog: (iso: ISO) => void;
-  go: (tab: 'today' | 'calendar' | 'insights' | 'settings' | 'learn' | 'chat', opts?: { editPeriods?: boolean }) => void;
+  go: (tab: 'today' | 'calendar' | 'insights' | 'settings' | 'learn' | 'chat' | 'us', opts?: { editPeriods?: boolean }) => void;
   calEdit: boolean;
   lock: () => void;
   toast: (msg: string) => void;
+  /** The couple's room, when partner sharing is on. */
+  room: Room | null;
 }
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx);

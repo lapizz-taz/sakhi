@@ -17,7 +17,7 @@ export const API = 'https://sakhi-share.onrender.com';
 export const WEB = 'https://sakhi-e3l0.onrender.com';
 
 /** Stored inside her encrypted settings. */
-export interface PartnerShare { id: string; key: string; token: string; phase: boolean; fertile: boolean; mood: boolean; note?: string; since: string }
+export interface PartnerShare { id: string; key: string; token: string; phase: boolean; fertile: boolean; mood: boolean; note?: string; since: string; noteWidget?: boolean }
 
 /** What the partner can see. */
 export interface SharedStatus {
@@ -36,18 +36,18 @@ export interface SharedStatus {
   pregnant?: boolean;
 }
 
-const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 
 async function aes(keyB64: string) {
   return crypto.subtle.importKey('raw', unb64u(keyB64) as BufferSource, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
-async function seal(keyB64: string, obj: unknown): Promise<string> {
+export async function seal(keyB64: string, obj: unknown): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(keyB64), new TextEncoder().encode(JSON.stringify(obj))));
   return b64u(iv) + '.' + b64u(ct);
 }
-async function open(keyB64: string, blob: string): Promise<SharedStatus> {
+export async function open<T = SharedStatus>(keyB64: string, blob: string): Promise<T> {
   const [iv, ct] = blob.split('.');
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(iv) as BufferSource }, await aes(keyB64), unb64u(ct) as BufferSource);
   return JSON.parse(new TextDecoder().decode(pt));
@@ -99,7 +99,7 @@ export function parseInvite(text: string): { id: string; key: string } | null {
 // ---------- Partner side ----------
 
 const LINK_KEY = 'sakhi.partner.v1';
-export interface PartnerLink { id: string; key: string; last?: SharedStatus; lastFetch?: string }
+export interface PartnerLink { id: string; key: string; last?: SharedStatus; lastFetch?: string; myName?: string; noteWidget?: boolean }
 
 export async function getLink(): Promise<PartnerLink | null> {
   const v = (await Preferences.get({ key: LINK_KEY })).value;
@@ -107,7 +107,10 @@ export async function getLink(): Promise<PartnerLink | null> {
 }
 export async function setLink(l: PartnerLink | null) {
   if (l) await Preferences.set({ key: LINK_KEY, value: JSON.stringify(l) });
-  else { await Preferences.remove({ key: LINK_KEY }); await Preferences.remove({ key: 'sakhi.widget' }); await clearPartnerNotes(); }
+  else {
+    await Preferences.remove({ key: LINK_KEY }); await Preferences.remove({ key: 'sakhi.widget' });
+    await Preferences.remove({ key: 'sakhi.room' }); await Preferences.remove({ key: 'sakhi.note' }); await clearPartnerNotes();
+  }
 }
 
 export type FetchResult = { ok: true; status: SharedStatus } | { ok: false; reason: 'stopped' | 'offline' };

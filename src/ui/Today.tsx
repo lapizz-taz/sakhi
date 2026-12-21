@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AskCard } from './Chat';
+import { UsCard } from './Us';
 import { PHASES, type CyclePlan } from '../engine/cycle';
 import { addDays, diffDays } from '../engine/dates';
 import { fmtDate, fmtDateLong, fmtRange, localDigits } from '../i18n';
@@ -135,7 +136,7 @@ function Greeting() {
 }
 
 export function Today() {
-  const { t, lang, forecast: f, today, data, openLog, setLog, go, update } = useApp();
+  const { t, lang, forecast: f, today, data, openLog, setLog, go, update, room } = useApp();
   if (data.settings.pregnancy) return <PregnancyToday />;
 
   if (f.empty) {
@@ -207,6 +208,7 @@ export function Today() {
           <button className="btn soft sm" onClick={() => update((d) => ({ ...d, settings: { ...d.settings, pregnancy: { lmp: c.start } } }))}>Turn on pregnancy mode</button></div>
       )}
       {f.lateDays > 0 && <div className="banner warn"><Icon n="alert" />{t('late_hint')}</div>}
+      {room && <UsCard room={room} me="her" onOpen={() => go('us')} />}
       <AskCard />
 
       <section className="glass">
