@@ -61,7 +61,7 @@ export function Chat() {
         <h2>Ask anything about your period</h2>
         <p>Sakhi's AI answers questions about periods, PMS, pain, fertility, birth control and more, with your own cycle in mind.</p>
         <ul className="chat-points">
-          <li><Icon n="check" size={15} />Your questions are sent to Anthropic's Claude AI to get an answer. Sakhi's server passes them on and keeps nothing.</li>
+          <li><Icon n="check" size={15} />Your questions are sent to an AI service (Claude by Anthropic or Google Gemini) to get an answer. Sakhi's server passes them on and keeps nothing.</li>
           <li><Icon n="check" size={15} />Every answer is personalised: a short summary of your cycle is sent with your question. You can see exactly what it says.</li>
           <li><Icon n="check" size={15} />Your notes are never sent. The conversation is saved only on this phone, encrypted.</li>
           <li><Icon n="alert" size={15} />AI can be wrong. It is not a doctor and can't diagnose. Its dates are not birth control.</li>

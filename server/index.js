@@ -4,7 +4,8 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import pg from 'pg';
-import { chatEnabled, parseChat, streamChat } from './chat.js';
+import fs from 'node:fs';
+import { chatEnabled, parseChat, streamChat, aiStatus, setProvider } from './chat.js';
 
 const PORT = process.env.PORT || 10000;
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL?.includes('render.com') ? { rejectUnauthorized: false } : undefined, max: 4 });
@@ -16,6 +17,8 @@ await db.query(`CREATE TABLE IF NOT EXISTS shares (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`);
+await db.query('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+{ const r = await db.query("SELECT value FROM settings WHERE key = 'ai_provider'"); if (r.rowCount) setProvider(r.rows[0].value); }
 // Shares nobody has updated for 120 days are removed.
 setInterval(() => db.query(`DELETE FROM shares WHERE updated_at < now() - interval '120 days'`).catch(() => {}), 6 * 3600e3);
 
@@ -62,6 +65,19 @@ function readBody(req, max = MAX) {
   });
 }
 
+// Admin: ADMIN_TOKEN (set in Render) unlocks /admin. Wrong tokens are limited to 10 an hour per IP.
+const ADMIN_PAGE = fs.readFileSync(new URL('./admin.html', import.meta.url));
+const adminFails = new Map();
+setInterval(() => adminFails.clear(), 3600e3);
+function isAdmin(req, ip) {
+  const want = process.env.ADMIN_TOKEN || '';
+  if (want.length < 16 || (adminFails.get(ip) || 0) >= 10) return false;
+  const got = Buffer.from(tokenOf(req)), exp = Buffer.from(want);
+  const ok = got.length === exp.length && crypto.timingSafeEqual(got, exp);
+  if (!ok) adminFails.set(ip, (adminFails.get(ip) || 0) + 1);
+  return ok;
+}
+
 const tokenOf = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
 const validBlob = (b) => typeof b === 'string' && b.length > 0 && b.length <= 12000;
 
@@ -72,6 +88,21 @@ http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/healthz') return send(res, 200, { ok: true, chat: chatEnabled() });
     if (limited(ip)) return send(res, 429, { error: 'slow down' });
+
+    if (url.pathname === '/admin' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
+      return res.end(ADMIN_PAGE);
+    }
+    if (url.pathname === '/api/admin/ai') {
+      if (!isAdmin(req, ip)) return send(res, 401, { error: 'not allowed' });
+      if (req.method === 'POST') {
+        const { provider } = await readBody(req);
+        if (!setProvider(provider)) return send(res, 400, { error: 'unknown provider' });
+        await db.query("INSERT INTO settings (key, value) VALUES ('ai_provider', $1) ON CONFLICT (key) DO UPDATE SET value = $1", [provider]);
+        console.log('admin: AI provider set to', provider);
+      }
+      return send(res, 200, aiStatus());
+    }
 
     if (url.pathname === '/api/chat' && req.method === 'POST') {
       if (!chatEnabled()) return send(res, 503, { error: 'unavailable' });

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sakhi admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f7f3fb; --card:#fff; --ink:#2b2233; --muted:#7a6f86; --line:rgba(43,34,51,.1); --accent:#8a5cc4; --err:#b4415a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 Poppins, system-ui, sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:48px 16px; }
+  h1 { font-size:20px; font-weight:500; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:7px; padding:20px; }
+  label { display:block; font-weight:500; margin-bottom:8px; }
+  input[type=password] { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:7px; font:inherit; }
+  button { margin-top:12px; width:100%; padding:10px; border:0; border-radius:7px; background:var(--accent); color:#fff; font:inherit; font-weight:500; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .opt { display:flex; gap:12px; align-items:flex-start; padding:12px; border:1px solid var(--line); border-radius:7px; margin-bottom:8px; cursor:pointer; }
+  .opt input { margin-top:4px; accent-color:var(--accent); }
+  .opt b { font-weight:500; display:block; }
+  .opt small { color:var(--muted); }
+  .warn { color:var(--err); }
+  .msg { margin-top:12px; min-height:20px; color:var(--muted); }
+  .msg.err { color:var(--err); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sakhi admin</h1>
+  <p class="sub">Choose which AI answers Ask Sakhi</p>
+
+  <form class="card" id="login">
+    <label for="tok">Admin token</label>
+    <input type="password" id="tok" autocomplete="current-password" required>
+    <button>Unlock</button>
+    <div class="msg" id="lmsg"></div>
+  </form>
+
+  <form class="card" id="panel" hidden>
+    <label>AI model</label>
+    <div id="opts"></div>
+    <button id="save">Save</button>
+    <div class="msg" id="pmsg"></div>
+  </form>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem('sakhi-admin') || '';
+async function call(method, body) {
+  const r = await fetch('/api/admin/ai', { method, headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (r.status === 401) throw new Error('auth');
+  if (!r.ok) throw new Error('fail');
+  return r.json();
+}
+function show(s) {
+  $('login').hidden = true; $('panel').hidden = false;
+  $('opts').innerHTML = '';
+  for (const [k, v] of Object.entries(s.providers)) {
+    const l = document.createElement('label'); l.className = 'opt';
+    l.innerHTML = '<input type="radio" name="p"><span><b></b><small></small></span>';
+    const i = l.querySelector('input'); i.value = k; i.checked = k === s.provider;
+    l.querySelector('b').textContent = v.label + (k === s.provider ? ' (in use)' : '');
+    const sm = l.querySelector('small'); sm.textContent = v.model + (v.hasKey ? '' : ' · API key not set on the server');
+    if (!v.hasKey) sm.classList.add('warn');
+    $('opts').append(l);
+  }
+}
+async function load() {
+  try { show(await call('GET')); sessionStorage.setItem('sakhi-admin', token); }
+  catch (e) { sessionStorage.removeItem('sakhi-admin'); $('lmsg').textContent = e.message === 'auth' ? 'Wrong token, or too many tries. Wait an hour and try again.' : 'Could not reach the server'; $('lmsg').className = 'msg err'; }
+}
+$('login').onsubmit = (e) => { e.preventDefault(); token = $('tok').value.trim(); load(); };
+$('panel').onsubmit = async (e) => {
+  e.preventDefault();
+  const p = document.querySelector('input[name=p]:checked'); if (!p) return;
+  $('save').disabled = true;
+  try { show(await call('POST', { provider: p.value })); $('pmsg').textContent = 'Saved. New questions use this model now.'; $('pmsg').className = 'msg'; }
+  catch { $('pmsg').textContent = 'Could not save'; $('pmsg').className = 'msg err'; }
+  $('save').disabled = false;
+};
+if (token) load();
+</script>
+</body>
+</html>

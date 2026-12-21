@@ -1,11 +1,24 @@
-// "Ask Sakhi": a menstrual-health chat answered by Claude.
-// Nothing is stored here. Each request carries the recent conversation and, if she allowed it,
-// a short summary of her cycle written by the app. The reply is streamed back and forgotten.
+// "Ask Sakhi": a menstrual-health chat answered by an AI model.
+// Two providers are built in: Claude (default, Claude Haiku 5.5) and Google Gemini Flash.
+// The admin switches between them at /admin; the choice is kept in the database.
+// Nothing is stored here. Each request carries the recent conversation and a short summary
+// of her cycle written by the app. The reply is streamed back and forgotten.
 import Anthropic from '@anthropic-ai/sdk';
 
-const MODEL = 'claude-opus-5-5';
-const client = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
-export const chatEnabled = () => !!client;
+const P = {
+  claude: { label: 'Claude', model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5', key: () => process.env.ANTHROPIC_API_KEY || '' },
+  gemini: { label: 'Gemini', model: process.env.GEMINI_MODEL || 'gemini-3.8-flash', key: () => process.env.GEMINI_API_KEY || '' },
+};
+let provider = P[process.env.AI_PROVIDER] ? process.env.AI_PROVIDER : 'claude';
+let claude = null;
+
+export const chatEnabled = () => !!P[provider].key();
+export const getProvider = () => provider;
+export function setProvider(name) { if (!P[name]) return false; provider = name; return true; }
+export const aiStatus = () => ({
+  provider,
+  providers: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, { label: v.label, model: v.model, hasKey: !!v.key() }])),
+});
 
 const SYSTEM = `You are Sakhi, the friendly guide inside Sakhi, a private period-tracking app. Sakhi means "close friend" in several South Asian languages, and that is the tone: warm, calm, plain-spoken, never preachy or embarrassed.
 
@@ -47,16 +60,22 @@ export function parseChat(body) {
 export async function streamChat(res, { messages, context }, cors) {
   res.writeHead(200, { ...cors, 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
   const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
-  const system = [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }];
-  system.push({ type: 'text', text: context ? `About the person you are talking to (from their app, today):\n${context}` : 'The person chose not to share their cycle details. Answer in general terms and ask if you need specifics.' });
+  const about = context
+    ? `About the person you are talking to (from their app, today):\n${context}`
+    : 'The person did not share their cycle details. Answer in general terms and ask if you need specifics.';
+  if (provider === 'gemini') await streamGemini(res, send, messages, about);
+  else await streamClaude(res, send, messages, about);
+  res.end();
+}
+
+async function streamClaude(res, send, messages, about) {
+  claude ||= new Anthropic({ apiKey: P.claude.key() });
   try {
-    const stream = client.beta.messages.stream({
-      model: MODEL,
-      max_tokens: 4000,
+    const stream = claude.messages.stream({
+      model: P.claude.model,
+      max_tokens: 2048,
       output_config: { effort: 'low' },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system,
+      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }, { type: 'text', text: about }],
       messages,
     });
     let aborted = false;
@@ -66,13 +85,57 @@ export async function streamChat(res, { messages, context }, cors) {
     }
     if (aborted) return;
     const msg = await stream.finalMessage();
-    if (msg.stop_reason === 'refusal') send({ error: 'refused' });
-    else send({ done: true });
+    send(msg.stop_reason === 'refusal' ? { error: 'refused' } : { done: true });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) send({ error: 'busy' });
-    else if (e instanceof Anthropic.AuthenticationError) { console.error('chat: bad API key'); send({ error: 'unavailable' }); }
-    else if (e instanceof Anthropic.APIError) { console.error('chat: API error', e.status); send({ error: 'unavailable' }); }
+    else if (e instanceof Anthropic.AuthenticationError) { console.error('chat: bad Anthropic API key'); send({ error: 'unavailable' }); }
+    else if (e instanceof Anthropic.APIError) { console.error('chat: Anthropic error', e.status, e.message); send({ error: 'unavailable' }); }
     else if (e?.name !== 'APIUserAbortError') { console.error('chat:', e?.message); send({ error: 'unavailable' }); }
   }
-  res.end();
+}
+
+async function streamGemini(res, send, messages, about) {
+  const ctrl = new AbortController();
+  let aborted = false;
+  res.on('close', () => { aborted = true; ctrl.abort(); });
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${P.gemini.model}:streamGenerateContent?alt=sse`, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': P.gemini.key() },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM + '\n\n' + about }] },
+        contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+        generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'LOW' } },
+        // Periods, discharge and sex are health topics here, so only block clearly explicit content.
+        safetySettings: [{ category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_ONLY_HIGH' }],
+      }),
+    });
+    if (!r.ok) {
+      const why = (await r.text().catch(() => '')).slice(0, 300);
+      console.error('chat: Gemini HTTP', r.status, why);
+      send({ error: r.status === 429 || r.status === 503 ? 'busy' : 'unavailable' });
+      return;
+    }
+    let buf = '', blocked = false, any = false;
+    const dec = new TextDecoder();
+    const handle = (line) => {
+      if (!line.startsWith('data:')) return;
+      let j; try { j = JSON.parse(line.slice(5)); } catch { return; }
+      if (j.promptFeedback?.blockReason) blocked = true;
+      const c = j.candidates?.[0];
+      for (const p of c?.content?.parts || []) if (p.text && !p.thought) { any = true; send({ t: p.text }); }
+      if (['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION'].includes(c?.finishReason)) blocked = true;
+    };
+    for await (const chunk of r.body) {
+      buf += dec.decode(chunk, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+    }
+    handle(buf.trim());
+    if (aborted) return;
+    send(blocked || !any ? { error: 'refused' } : { done: true });
+  } catch (e) {
+    if (!aborted) { console.error('chat:', e?.message); send({ error: 'unavailable' }); }
+  }
 }
