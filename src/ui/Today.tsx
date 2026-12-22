@@ -169,8 +169,12 @@ export function Today() {
   else if (np.inDays === 1) line = t('period_tomorrow');
   else line = t('period_in', { n: np.inDays });
 
+  const unread = room?.unread ?? 0;
+  const conf = (c: string) => <span className={'d-pill ' + (c === 'high' ? 'ok' : c === 'medium' ? 'mid' : 'low')}>{t('conf_' + c)}</span>;
+  const cycles = [{ c, label: t('this_cycle'), now: f.cycleDay, tag: 'Current' }, ...f.future.map((fc, i) => ({ c: fc, label: i === 0 ? t('next_cycle') : t('cycle_plus', { n: i + 1 }), now: undefined, tag: i === 0 ? 'Next' : 'Planned' }))];
+
   return (
-    <div className="screen">
+    <div className="screen dash">
       <Greeting />
 
       <section className="glass main-card">
@@ -208,54 +212,78 @@ export function Today() {
           <button className="btn soft sm" onClick={() => update((d) => ({ ...d, settings: { ...d.settings, pregnancy: { lmp: c.start } } }))}>Turn on pregnancy mode</button></div>
       )}
       {f.lateDays > 0 && <div className="banner warn"><Icon n="alert" />{t('late_hint')}</div>}
-      {room && <UsCard room={room} me="her" onOpen={() => go('us')} />}
-      <AskCard />
 
-      <section className="glass">
-        <div className="phase-now">
-          <span className="dot big" style={{ background: PHASE_COLOR[ph] }} />
-          <div>
-            <h2>{t('ph_' + ph)} {t('phase_suffix')}</h2>
-            <div className="phase-range">{fmtRange(r.start, r.end, lang)} · {line}</div>
-          </div>
+      <section className="d-card">
+        <div className="d-phase">
+          <span className="d-sq lg" style={{ background: PHASE_COLOR[ph] }} />
+          <div><h2>{t('ph_' + ph)} {t('phase_suffix')}</h2><div className="d-sub">{fmtRange(r.start, r.end, lang)} · {line}</div></div>
         </div>
-        <p className="muted">{t('phd_' + ph)}</p>
-        {!f.periodOngoing && <button className="btn soft mt" onClick={() => setLog(today, { flow: 'medium' })}><Icon n="drop" />{t('period_started')}</button>}
+        <p className="d-body">{t('phd_' + ph)}</p>
+        {!f.periodOngoing && <button className="d-btn mt" onClick={() => setLog(today, { flow: 'medium' })}><Icon n="drop" size={16} />{t('period_started')}</button>}
       </section>
 
-      <section className="glass">
-        <div className="stats">
-          <Stat icon="drop" label={t('next_period')} value={fmtDate(np.date, lang)} sub={`${pm(np.plusMinus)} · ${fmtRange(addDays(np.date, -np.plusMinus), addDays(np.date, np.plusMinus), lang)}`}>
-            <ConfChip c={np.confidence} t={t} />
-          </Stat>
-          <Stat icon="egg" label={t('ovulation')} value={fmtDate(no.date, lang)}
-            sub={no.source === 'predicted' ? pm(no.plusMinus) : t(no.source === 'lh' ? 'confirmed_lh' : 'confirmed_bbt')}>
-            <ConfChip c={no.confidence} t={t} />
-          </Stat>
-          <Stat icon="sprout" label={t('fertile_window')} value={fmtRange(nf.range.start, nf.range.end, lang)}>
-            <ConfChip c={nf.confidence} t={t} />
-          </Stat>
+      <section className="d-card">
+        <div className="d-head"><h2>Upcoming</h2><button className="d-link" onClick={() => go('calendar')}>View all</button></div>
+        <div className="d-table" role="table">
+          <div className="d-tr d-th" role="row"><span role="columnheader">Event</span><span role="columnheader">Date</span><span role="columnheader">Confidence</span></div>
+          <button className="d-tr" role="row" onClick={() => go('calendar')}>
+            <span className="d-ev"><i className="d-sq" style={{ background: PHASE_COLOR.menstrual }} />{t('next_period')}</span>
+            <span><b>{fmtDate(np.date, lang)}</b><small>{pm(np.plusMinus)}</small></span>{conf(np.confidence)}
+          </button>
+          <button className="d-tr" role="row" onClick={() => go('calendar')}>
+            <span className="d-ev"><i className="d-sq" style={{ background: PHASE_COLOR.ovulation }} />{t('ovulation')}</span>
+            <span><b>{fmtDate(no.date, lang)}</b><small>{no.source === 'predicted' ? pm(no.plusMinus) : 'Confirmed'}</small></span>{conf(no.confidence)}
+          </button>
+          <button className="d-tr" role="row" onClick={() => go('calendar')}>
+            <span className="d-ev"><i className="d-sq" style={{ background: PHASE_COLOR.follicular }} />{t('fertile_window')}</span>
+            <span><b>{fmtRange(nf.range.start, nf.range.end, lang)}</b></span>{conf(nf.confidence)}
+          </button>
         </div>
-        <p className="explain">{confText} {s.lutealLearned ? t('luteal_learned', { n: s.luteal }) : t('luteal_default', { n: s.luteal })}</p>
-        {f.caveats.length > 0 && (
-          <div className="caveats">
-            <h3>{t('caveats_title')}</h3>
-            {f.caveats.map((k) => <p key={k}><Icon n="info" size={14} />{t(k)}</p>)}
-          </div>
+        <p className="d-foot">{confText} {s.lutealLearned ? t('luteal_learned', { n: s.luteal }) : t('luteal_default', { n: s.luteal })}</p>
+        {f.caveats.length > 0 && <div className="d-caveats">{f.caveats.map((k) => <p key={k}><Icon n="info" size={14} />{t(k)}</p>)}</div>}
+      </section>
+
+      <section className="d-card d-carousel-card">
+        <div className="d-head"><h2>{t('phases_title')}</h2></div>
+        <div className="d-carousel">
+          {cycles.map((x) => (
+            <div key={x.c.start} className="d-cyc">
+              <div className="d-cyc-top">
+                <span className={'d-tag' + (x.tag === 'Current' ? ' on' : '')}>{x.tag}</span>
+                <div className="d-track">
+                  {PHASES.map((p) => { const pr = x.c.phases[p]; return pr ? <span key={p} style={{ flexGrow: diffDays(pr.end, pr.start) + 1, background: PHASE_COLOR[p] }} /> : null; })}
+                  {x.now != null && <i style={{ left: `${((x.now - 0.5) / x.c.length) * 100}%` }} />}
+                </div>
+              </div>
+              <b className="d-cyc-t">{x.label}</b>
+              <span className="d-cyc-s">{fmtRange(x.c.start, x.c.end, lang)} · {x.c.length} days</span>
+              <div className="d-cyc-legend">
+                {PHASES.map((p) => { const pr = x.c.phases[p]; return pr ? <span key={p}><i style={{ background: PHASE_COLOR[p] }} />{t('ph_' + p)}<em>{fmtRange(pr.start, pr.end, lang)}</em></span> : null; })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="d-card d-list">
+        {room && (
+          <button className="d-row" onClick={() => go('us')}>
+            <span className="d-ico"><Icon n="heart" size={16} /></span><span className="d-row-t">You and your partner<small>Notes, doodles and games</small></span>
+            {unread > 0 && <span className="d-pill ok">{unread} new</span>}<Icon n="right" size={16} />
+          </button>
         )}
+        <button className="d-row" onClick={() => go('chat')}>
+          <span className="d-ico"><Icon n="chat" size={16} /></span><span className="d-row-t">Ask Sakhi<small>Questions about your period</small></span><Icon n="right" size={16} />
+        </button>
+        <button className="d-row" onClick={() => go('learn')}>
+          <span className="d-ico"><Icon n="book" size={16} /></span><span className="d-row-t">{t('learn')}<small>{t('learn_sub')}</small></span><Icon n="right" size={16} />
+        </button>
       </section>
 
-      <section className="glass">
-        <h2 className="glass-h">{t('phases_title')}</h2>
-        <CycleBar c={c} label={t('this_cycle')} now={f.cycleDay} />
-        {f.future.map((fc, i) => <CycleBar key={fc.start} c={fc} label={i === 0 ? t('next_cycle') : t('cycle_plus', { n: i + 1 })} />)}
-      </section>
-
-      <section className="glass">
-        <div className="sec-h"><h2>{t('todays_log')}</h2><button className="link" onClick={() => openLog(today)}>{t('open_log')}<Icon n="right" size={16} /></button></div>
+      <section className="d-card">
+        <div className="d-head"><h2>{t('todays_log')}</h2><button className="d-link" onClick={() => openLog(today)}>{t('open_log')}</button></div>
         <LogSummary iso={today} />
       </section>
-      <LearnTeaser />
       <Disclaimer />
     </div>
   );
@@ -300,17 +328,6 @@ function PregnancyToday() {
       </section>
       <Disclaimer />
     </div>
-  );
-}
-
-function LearnTeaser() {
-  const { t, go } = useApp();
-  return (
-    <button className="glass learn-teaser" onClick={() => go('learn')}>
-      <span className="icon-tile sm"><Icon n="book" size={20} /></span>
-      <span><b>{t('learn')}</b><span className="muted small">{t('learn_sub')}</span></span>
-      <Icon n="right" size={18} />
-    </button>
   );
 }
 
