@@ -21,6 +21,7 @@ import { Icon, type IconName } from './ui/icons';
 import * as vault from './vault';
 import { PartnerHome, PartnerJoin } from './ui/Partner';
 import { buildStatus, getLink, parseInvite, pushShare, setLink } from './partner';
+import { isStopped, rememberShare, unshareOnErase, watchPending } from './unshare';
 import { bioDisable, bioStatus, bioUnlock } from './biometric';
 
 type State =
@@ -47,7 +48,8 @@ export default function Root() {
       setSt({ k: has ? 'locked' : 'onboard' });
     })();
   }, []);
-
+  useEffect(() => watchPending(), []);
+  const erase = async () => { await unshareOnErase(); await vault.eraseAll(); await cancelAll(); await bioDisable(); setSt({ k: 'onboard' }); };
 
   if (st.k === 'loading') return <div className="splash"><Mascot size={96} /></div>;
   if (st.k === 'partnerJoin') return <PartnerJoin onJoined={() => setSt({ k: 'partner' })} onBack={() => setSt({ k: 'onboard' })} />;
@@ -63,12 +65,12 @@ export default function Root() {
   }
   if (st.k === 'locked') {
     return <LockScreen lang={lang} onUnlock={(session, data) => { setLang(data.settings.lang); setSt({ k: 'open', session, data }); }}
-      onErase={async () => { await vault.eraseAll(); await cancelAll(); await bioDisable(); setSt({ k: 'onboard' }); }} />;
+      onErase={erase} />;
   }
   return <Main key="main" session={st.session} initial={st.data}
     onLock={() => setSt({ k: 'locked' })}
     onLangChange={setLang}
-    onErase={async () => { await vault.eraseAll(); await cancelAll(); await bioDisable(); setSt({ k: 'onboard' }); }} />;
+    onErase={erase} />;
 }
 
 function LockScreen({ lang, onUnlock, onErase }: { lang: Lang; onUnlock: (s: vault.Session, d: AppData) => void; onErase: () => void }) {
@@ -179,6 +181,15 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
   // Partner sharing: send the chosen status whenever it changes.
   const shareSt = s.partner ? buildStatus(data, forecast, s.partner) : null;
   const shareKey = shareSt ? JSON.stringify({ ...shareSt, updated: '' }) : '';
+  const shareId = s.partner?.id;
+  useEffect(() => {
+    const sh = s.partner;
+    if (!sh) return;
+    isStopped(sh.id).then((stopped) => {
+      if (stopped) setData((d) => (d.settings.partner?.id === sh.id ? { ...d, settings: { ...d.settings, partner: undefined } } : d));
+      else rememberShare(sh);
+    });
+  }, [shareId]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastSent = useRef('');
   useEffect(() => {
     if (!s.partner || !shareSt || shareKey === lastSent.current) return;

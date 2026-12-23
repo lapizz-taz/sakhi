@@ -7,7 +7,7 @@ import { API } from './partner';
 import { CONDITIONS, CONTRACEPTION, FLOWS_Q, GOALS, PAIN_Q, REGULARITY, STAGES } from './profileOptions';
 import type { AppData, ISO } from './types';
 
-export interface ChatMsg { role: 'user' | 'assistant'; text: string; at: string }
+export interface ChatMsg { role: 'user' | 'assistant'; text: string; at: string; reported?: boolean }
 /** shareCycle is kept for older saved data; answers are now always personalised. */
 export interface AiSettings { consent: boolean; shareCycle?: boolean }
 
@@ -100,6 +100,18 @@ export async function ask(history: ChatMsg[], context: string, onText: (t: strin
     }
   } catch { return signal?.aborted ? null : 'offline'; }
   return null;
+}
+
+export type ReportReason = 'wrong' | 'offensive' | 'sexual' | 'other';
+export const REPORT_REASONS: [ReportReason, string][] = [
+  ['wrong', 'Wrong or unsafe advice'], ['offensive', 'Offensive or hurtful'], ['sexual', 'Sexual content'], ['other', 'Something else'],
+];
+/** Sends one AI answer to the Sakhi team for review. The question is included only if she chooses to. */
+export async function reportAnswer(r: { reason: ReportReason; answer: string; question?: string; details?: string }): Promise<boolean> {
+  try {
+    const res = await fetch(`${API}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r) });
+    return res.ok;
+  } catch { return false; }
 }
 
 export const ERR_TEXT: Record<AskError, string> = {

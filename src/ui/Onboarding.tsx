@@ -5,6 +5,7 @@ import { addDays, todayISO } from '../engine/dates';
 import { fmtDate, makeT } from '../i18n';
 import { CONDITIONS, CONTRACEPTION, FLOWS_Q, GOALS, PAIN_Q, REGULARITY, SIGNS, STAGES, USUAL_MOODS, USUAL_SYMPTOMS } from '../profileOptions';
 import { ensurePermission } from '../reminders';
+import { PrivacyLink } from './common';
 import { defaultSettings, type AppData, type DayLog, type Lang, type Profile, type Reminders } from '../types';
 import { PinPad, Stepper } from './common';
 import { Icon } from './icons';
@@ -189,12 +190,13 @@ export function Onboarding({ initialLang, onDone, onPartner }: { initialLang: La
           <p className="ob-sub">{t('disclaimer_full')}</p>
           <div className="ob-card">
             {[1, 2, 3].map((i) => <p key={i} className="check-line"><Icon n="check" size={15} />{t('privacy_' + i)}</p>)}
+            <PrivacyLink />
           </div>
           <button className="ob-btn dark" onClick={next}>{t('i_understand')}</button>
         </div>
       )}
       {step === 'name' && (
-        <Q {...qp} title={<>What should Sakhi<br />call you?</>} sub="Shown in your greeting. It never leaves this phone.">
+        <Q {...qp} title={<>What should Sakhi<br />call you?</>} sub="Used in your greeting. It is shared only if you turn on partner sharing or use Ask Sakhi.">
           <label htmlFor="ob-name" className="ob-label">Name or nickname</label>
           <input id="ob-name" className="ob-input" placeholder="For example, Mitu" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
         </Q>
@@ -273,7 +275,7 @@ export function Onboarding({ initialLang, onDone, onPartner }: { initialLang: La
         </Q>
       )}
       {step === 'cond' && (
-        <Q {...qp} title="Have you been diagnosed with any of these?" sub="Choose all that apply. Only you can see this.">
+        <Q {...qp} title="Have you been diagnosed with any of these?" sub="Choose all that apply. Kept on this phone, and included in the summary if you use Ask Sakhi.">
           <Multi opts={CONDITIONS} value={p.conditions ?? []} onChange={(conditions) => setProf({ conditions })} />
         </Q>
       )}

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { Confidence, Phase } from '../engine/cycle';
 import { localDigits, type T } from '../i18n';
 import { Icon } from './icons';
+import { PRIVACY_URL } from '../partner';
 import type { Lang } from '../types';
 
 export const PHASE_COLOR: Record<Phase, string> = {
@@ -69,6 +70,11 @@ export function Sheet({ children, onClose, title }: { children: ReactNode; onClo
       </div>
     </div>
   );
+}
+
+/** Opens the public privacy policy in the browser. */
+export function PrivacyLink() {
+  return <a className="link" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">Read the privacy policy</a>;
 }
 
 export function PinPad({ title, hint, error, onSubmit, busy, lang, footer }: {

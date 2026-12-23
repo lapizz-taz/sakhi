@@ -4,11 +4,12 @@ import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { fmtDate } from '../i18n';
 import {
-  buildStatus, createShare, fetchStatus, getLink, headline, inviteLink, parseInvite, partnerNotify, setLink, setPartnerWidget, stopShare,
+  buildStatus, createShare, fetchStatus, getLink, headline, inviteLink, parseInvite, partnerNotify, setLink, setPartnerWidget,
   type PartnerLink, type PartnerShare, type SharedStatus,
 } from '../partner';
 import { shareText } from '../files';
-import { Card, Mascot, Sheet } from './common';
+import { flush, onPending, stopShare } from '../unshare';
+import { Card, Mascot, PrivacyLink, Sheet } from './common';
 import { useApp } from './ctx';
 import { Icon } from './icons';
 import { UsCard, UsScreen, useRoom } from './Us';
@@ -26,6 +27,9 @@ export function SharePartnerCard() {
   const sh = data.settings.partner;
   const [busy, setBusy] = useState(false);
   const [stop, setStop] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [pending, setPending] = useState(0);
+  useEffect(() => onPending(setPending), []);
   const [note, setNote] = useState(sh?.note ?? '');
   const setSh = (p: PartnerShare | undefined) => update((d) => ({ ...d, settings: { ...d.settings, partner: p } }));
 
@@ -45,11 +49,25 @@ export function SharePartnerCard() {
     catch { await navigator.clipboard?.writeText(link).catch(() => {}); toast('Invite link copied'); }
   };
 
+  const doStop = async () => {
+    if (!sh) return;
+    setStopping(true);
+    const done = await stopShare(sh);
+    setSh(undefined); setStop(false); setStopping(false);
+    toast(done ? 'Sharing stopped' : 'Waiting for internet to finish');
+  };
+
   if (!sh) {
     return (
       <Card title="Share with partner">
+        {pending > 0 && (
+          <div className="share-wait" role="status">
+            <p className="small"><b>Your old shared copy is not deleted yet.</b> Sakhi could not reach the server, so your partner may still see your last update. It is no longer updated, and Sakhi deletes it as soon as it is open with internet.</p>
+            <button className="btn soft" onClick={() => flush()}>Try now</button>
+          </div>
+        )}
         <p className="small">Let your partner see when your period is coming, so they can plan and be there for you. They get a heads-up notification before it starts.</p>
-        <p className="muted tiny">You choose what they see. Your logs, symptoms and notes never leave your phone. You can stop any time.</p>
+        <p className="muted tiny">Your partner sees your name, whether your period is on, when the next one is due, and pregnancy mode if you use it. You choose anything more. You can stop any time.</p>
         <button className="btn primary mt" disabled={busy} onClick={start}><Icon n="link" size={18} />{busy ? 'Setting up…' : 'Start sharing'}</button>
       </Card>
     );
@@ -63,7 +81,7 @@ export function SharePartnerCard() {
   return (
     <Card title="Share with partner">
       <div className="share-on"><span className="dot-live" />Sharing is on</div>
-      <p className="muted tiny">Always shared: whether your period is on, and when the next one is expected.</p>
+      <p className="muted tiny">Always shared: your name, whether your period is on, when the next one is due or late, and pregnancy mode if you use it.</p>
       <T k="phase" label="Cycle phase" hint="For example: luteal, day 22" />
       <T k="fertile" label="Fertile window" hint="Off by default" />
       <T k="mood" label="Today's mood" hint="From what you log" />
@@ -80,8 +98,8 @@ export function SharePartnerCard() {
         <Sheet onClose={() => setStop(false)} title="Stop sharing?">
           <p className="small">Your status is deleted from the server and your partner stops seeing it. You can start again later with a new invite.</p>
           <div className="row gap mt">
-            <button className="btn soft" onClick={() => setStop(false)}>Cancel</button>
-            <button className="btn danger" onClick={async () => { await stopShare(sh); setSh(undefined); setStop(false); toast('Sharing stopped'); }}>Stop sharing</button>
+            <button className="btn soft" disabled={stopping} onClick={() => setStop(false)}>Cancel</button>
+            <button className="btn danger" disabled={stopping} onClick={doStop}>{stopping ? 'Stopping…' : 'Stop sharing'}</button>
           </div>
         </Sheet>
       )}
@@ -219,6 +237,7 @@ export function PartnerHome({ onLeave }: { onLeave: () => void }) {
       )}
       {!Capacitor.isNativePlatform() && <p className="muted tiny center">Install the Sakhi app to get notifications.</p>}
       <button className="link center-block mt" onClick={() => setLeave(true)}>Disconnect</button>
+      <p className="center"><PrivacyLink /></p>
       {leave && (
         <Sheet onClose={() => setLeave(false)} title="Disconnect?">
           <p className="small">You'll stop seeing her updates on this phone. She'd need to send you the invite again.</p>

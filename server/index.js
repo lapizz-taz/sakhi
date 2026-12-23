@@ -5,7 +5,8 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import pg from 'pg';
 import fs from 'node:fs';
-import { chatEnabled, parseChat, streamChat, aiStatus, setProvider } from './chat.js';
+import { clientIp, ipSource } from './ip.js';
+import { chatEnabled, parseChat, streamChat, aiStatus, getProvider, setProvider } from './chat.js';
 
 const PORT = process.env.PORT || 10000;
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL?.includes('render.com') ? { rejectUnauthorized: false } : undefined, max: 4 });
@@ -30,6 +31,19 @@ await db.query(`CREATE TABLE IF NOT EXISTS room (
 await db.query('CREATE INDEX IF NOT EXISTS room_share_seq ON room (share_id, seq)');
 await db.query('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
 { const r = await db.query("SELECT value FROM settings WHERE key = 'ai_provider'"); if (r.rowCount) setProvider(r.rows[0].value); }
+// AI answers people reported from the app. Read at /admin, deleted after 90 days.
+await db.query(`CREATE TABLE IF NOT EXISTS reports (
+  id BIGSERIAL PRIMARY KEY,
+  reason TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  question TEXT,
+  details TEXT,
+  provider TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`);
+const dropOldReports = () => db.query("DELETE FROM reports WHERE created_at < now() - interval '90 days'").catch(() => {});
+dropOldReports();
+setInterval(dropOldReports, 6 * 3600e3);
 // Shares nobody has updated for 120 days are removed.
 setInterval(() => db.query(`DELETE FROM shares WHERE updated_at < now() - interval '120 days'`)
   .then(() => db.query('DELETE FROM room WHERE share_id NOT IN (SELECT id FROM shares)')).catch(() => {}), 6 * 3600e3);
@@ -56,6 +70,18 @@ const chatLimited = (ip) => {
   if (++chatToday > Number(process.env.CHAT_DAILY_CAP || 1500)) return 'day';
   return '';
 };
+
+// Reports: 10 an hour per IP and 300 a day in total, so nobody can fill the database.
+const REASONS = new Set(['wrong', 'offensive', 'sexual', 'other']);
+const reportHits = new Map();
+setInterval(() => reportHits.clear(), 3600e3);
+let reportsToday = 0;
+setInterval(() => { reportsToday = 0; }, 24 * 3600e3);
+const reportLimited = (ip) => {
+  const n = (reportHits.get(ip) || 0) + 1; reportHits.set(ip, n);
+  return n > 10 || ++reportsToday > 300;
+};
+const clip = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
 
 function send(res, code, body) {
   res.writeHead(code, {
@@ -96,9 +122,9 @@ const validBlob = (b) => typeof b === 'string' && b.length > 0 && b.length <= 12
 http.createServer(async (req, res) => {
   try {
     if (req.method === 'OPTIONS') return send(res, 204);
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const ip = clientIp(req);
     const url = new URL(req.url, 'http://x');
-    if (url.pathname === '/healthz') return send(res, 200, { ok: true, chat: chatEnabled() });
+    if (url.pathname === '/healthz') return send(res, 200, { ok: true, chat: chatEnabled(), ip: ipSource(req) });
     if (limited(ip)) return send(res, 429, { error: 'slow down' });
 
     if (url.pathname === '/admin' && req.method === 'GET') {
@@ -114,6 +140,24 @@ http.createServer(async (req, res) => {
         console.log('admin: AI provider set to', provider);
       }
       return send(res, 200, aiStatus());
+    }
+
+    if (url.pathname === '/api/admin/reports') {
+      if (!isAdmin(req, ip)) return send(res, 401, { error: 'not allowed' });
+      if (req.method === 'DELETE') await db.query('DELETE FROM reports WHERE id = $1', [Number(url.searchParams.get('id')) || 0]);
+      const q = await db.query('SELECT id, reason, answer, question, details, provider, created_at FROM reports ORDER BY id DESC LIMIT 100');
+      return send(res, 200, { reports: q.rows });
+    }
+
+    if (url.pathname === '/api/report' && req.method === 'POST') {
+      const b = await readBody(req, 40 * 1024);
+      const answer = clip(b.answer, 6000);
+      if (!REASONS.has(b.reason) || !answer) return send(res, 400, { error: 'bad report' });
+      if (reportLimited(ip)) return send(res, 429, { error: 'slow down' });
+      await db.query('INSERT INTO reports (reason, answer, question, details, provider) VALUES ($1, $2, $3, $4, $5)',
+        [b.reason, answer, clip(b.question, 2000), clip(b.details, 500), getProvider()]);
+      console.log('AI answer reported:', b.reason);
+      return send(res, 201, { ok: true });
     }
 
     if (url.pathname === '/api/chat' && req.method === 'POST') {

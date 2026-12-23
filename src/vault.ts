@@ -79,6 +79,9 @@ export async function eraseAll(): Promise<void> {
   await Preferences.remove({ key: VAULT_KEY });
   await Preferences.remove({ key: META_KEY });
   await Preferences.remove({ key: 'sakhi.widget' });
+  // The partner notes widget keeps its own unencrypted copy.
+  const { keys } = await Preferences.keys();
+  for (const key of keys) if (key === 'sakhi.note' || key.startsWith('sakhi.room')) await Preferences.remove({ key });
 }
 
 /** Lockout after repeated wrong PINs: 5 free tries, then 30s, 60s, 120s… */

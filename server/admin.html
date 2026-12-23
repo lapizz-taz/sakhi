@@ -25,13 +25,18 @@
   .warn { color:var(--err); }
   .msg { margin-top:12px; min-height:20px; color:var(--muted); }
   .msg.err { color:var(--err); }
+  #reports { margin-top:24px; }
+  #reports h2 { font-size:16px; font-weight:500; margin:0 0 8px; }
+  .rep { background:var(--card); border:1px solid var(--line); border-radius:7px; padding:16px; margin-bottom:8px; }
+  .rep p { margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .rep small { color:var(--muted); }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>Sakhi admin</h1>
-  <p class="sub">Choose which AI answers Ask Sakhi</p>
+  <p class="sub">Ask Sakhi: AI model and reported answers</p>
 
   <form class="card" id="login">
     <label for="tok">Admin token</label>
@@ -46,6 +51,7 @@
     <button id="save">Save</button>
     <div class="msg" id="pmsg"></div>
   </form>
+  <section id="reports" hidden><h2>Reported answers</h2><div id="rlist"></div></section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -69,8 +75,26 @@ function show(s) {
     $('opts').append(l);
   }
 }
+const REASON = { wrong: 'Wrong or unsafe advice', offensive: 'Offensive or hurtful', sexual: 'Sexual content', other: 'Something else' };
+async function reports(method = 'GET', id) {
+  const r = await fetch('/api/admin/reports' + (id ? '?id=' + id : ''), { method, headers: { authorization: 'Bearer ' + token } });
+  if (!r.ok) throw new Error('fail');
+  const { reports: list } = await r.json();
+  $('reports').hidden = false; $('rlist').textContent = list.length ? '' : 'No reports.';
+  for (const x of list) {
+    const d = document.createElement('div'); d.className = 'rep';
+    const line = (tag, text) => { const e = document.createElement(tag); e.textContent = text; d.append(e); };
+    line('b', REASON[x.reason] || x.reason); line('div', '');
+    line('small', new Date(x.created_at).toLocaleString() + ' · ' + x.provider);
+    if (x.details) line('p', 'Note: ' + x.details);
+    if (x.question) line('p', 'Question: ' + x.question);
+    line('p', 'Answer: ' + x.answer);
+    const b = document.createElement('button'); b.textContent = 'Reviewed, delete'; b.onclick = () => { b.disabled = true; reports('DELETE', x.id).catch(() => { b.disabled = false; }); };
+    d.append(b); $('rlist').append(d);
+  }
+}
 async function load() {
-  try { show(await call('GET')); sessionStorage.setItem('sakhi-admin', token); }
+  try { show(await call('GET')); sessionStorage.setItem('sakhi-admin', token); reports().catch(() => {}); }
   catch (e) { sessionStorage.removeItem('sakhi-admin'); $('lmsg').textContent = e.message === 'auth' ? 'Wrong token, or too many tries. Wait an hour and try again.' : 'Could not reach the server'; $('lmsg').className = 'msg err'; }
 }
 $('login').onsubmit = (e) => { e.preventDefault(); token = $('tok').value.trim(); load(); };

@@ -7,7 +7,7 @@ import * as vault from '../vault';
 import { bioDisable, bioEnable, bioStatus } from '../biometric';
 import { pickTextFile, shareFile } from '../files';
 import type { AppData } from '../types';
-import { Card, PinPad, Sheet, Stepper } from './common';
+import { Card, PinPad, PrivacyLink, Sheet, Stepper } from './common';
 import { useApp } from './ctx';
 import { Icon } from './icons';
 import { TopBar } from './Today';
@@ -36,7 +36,7 @@ function Switch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
 export function SettingsView({ onChangePin, onDeleteAll }: {
   onChangePin: (oldPin: string, newPin: string) => Promise<boolean>; onDeleteAll: () => void;
 }) {
-  const { t, lang, data, update, lock, toast } = useApp();
+  const { t, lang, data, update, lock, toast, go } = useApp();
   const s = data.settings;
   const setS = (patch: Partial<Settings>) => update((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
   const setR = (patch: Partial<Reminders>) => setS({ reminders: { ...s.reminders, ...patch } });
@@ -121,7 +121,7 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
       </Card>
 
       <Card title={t('health_profile')}>
-        <p className="muted tiny">Sakhi uses these answers to set how wide its prediction ranges are. Only you can see them.</p>
+        <p className="muted tiny">Sakhi uses these answers to set how wide its prediction ranges are. They are also in the summary Ask Sakhi sends, if you use it.</p>
         <Row label="Birth year">
           <select className="input" value={pf.birthYear ?? ''} onChange={(e) => setP({ birthYear: e.target.value ? +e.target.value : undefined })}>
             <option value="">Not set</option>
@@ -195,6 +195,17 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
 
       <SharePartnerCard />
 
+      <Card title="Ask Sakhi">
+        <Row label="Allow AI answers" hint={s.ai?.consent
+          ? 'Your questions and a short health summary are sent to an AI company. Turn this off to stop sending anything.'
+          : 'Off. Nothing is sent to an AI. Turning it on shows you what is sent first.'}>
+          <Switch on={!!s.ai?.consent} onChange={(v) => { if (v) go('chat'); else { setS({ ai: { ...s.ai, consent: false } }); toast('Ask Sakhi is off'); } }} />
+        </Row>
+        {!!data.chat?.length && (
+          <button className="btn soft mt" onClick={() => { update((d) => ({ ...d, chat: [] })); toast('Conversation deleted'); }}><Icon n="trash" size={18} />Delete conversation</button>
+        )}
+      </Card>
+
       <Card title={t('security')}>
         <Row label={t('auto_lock')}>
           <select className="input" value={s.autoLockSec} onChange={(e) => setS({ autoLockSec: +e.target.value })}>
@@ -228,6 +239,7 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
       <Card title={t('about')}>
         <h4 className="row gap center-v"><Icon n="alert" size={18} />{t('disclaimer_title')}</h4>
         <p className="small">{t('disclaimer_full')}</p>
+        <PrivacyLink />
         <p className="muted tiny">{t('app_name')} · {t('version')} {localDigits('1.0.0', lang)}</p>
       </Card>
 
@@ -251,7 +263,7 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
           <p className="small">The backup has {Object.keys(restoreData.logs).length} logged days. Restoring replaces everything in Sakhi now. Your current PIN stays the same.</p>
           <div className="row gap mt">
             <button className="btn soft" onClick={() => { setRestoreData(null); setRestoreRaw(null); }}>{t('cancel')}</button>
-            <button className="btn primary" onClick={() => { update(() => restoreData); setRestoreData(null); setRestoreRaw(null); toast("Backup restored"); }}>Restore</button>
+            <button className="btn primary" onClick={() => { update((d) => ({ ...restoreData, settings: { ...restoreData.settings, partner: d.settings.partner ?? restoreData.settings.partner } })); setRestoreData(null); setRestoreRaw(null); toast("Backup restored"); }}>Restore</button>
           </div>
         </Sheet>
       )}

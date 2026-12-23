@@ -662,3 +662,13 @@ textarea.input { resize: none; }
 .d-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .d-row-t small { color: var(--d-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .d-card .tag { background: var(--d-tile); border: 1px solid var(--d-line); color: var(--d-ink-2); border-radius: 6px; }
+
+/* Report an AI answer; pending server deletion */
+.bub-wrap { align-self: flex-start; max-width: 86%; display: flex; flex-direction: column; align-items: flex-start; }
+.bub-wrap .bub { max-width: 100%; }
+.bub-flag { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 8px 4px 2px; border: 0; background: none; color: #6b6478; font-size: 12px; }
+.report-q { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.report-q input { width: 18px; height: 18px; accent-color: var(--accent); }
+.share-wait { background: var(--sunk); border-radius: var(--r); padding: 12px; margin-bottom: 12px; }
+.share-wait .btn { margin-top: 8px; }
+a.link { text-decoration: none; }

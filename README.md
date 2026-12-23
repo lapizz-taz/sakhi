@@ -19,7 +19,7 @@ Predictions are estimates. Not for birth control or diagnosis.
 
 ## Privacy
 - AES-256-GCM, key derived from your PIN (PBKDF2-SHA256, 310k iterations), key only in memory while unlocked.
-- No INTERNET permission in the APK; cloud backup and device-transfer disabled; no analytics, no accounts.
+- Internet is used only for partner sharing (end-to-end encrypted) and Ask Sakhi (AI chat), both off until turned on. Policy: `public/privacy.html`. Cloud backup and device-transfer disabled; no analytics, no accounts.
 - Auto-lock when leaving the app; lockout after 5 wrong PINs. A forgotten PIN cannot be recovered (erase & start over).
 
 ## Develop

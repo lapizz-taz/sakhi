@@ -3,18 +3,20 @@
  *
  * She chooses what to share. The app encrypts it with AES-256-GCM using a random key that exists only
  * on her phone and inside the invite link, then stores the ciphertext on a small relay server.
- * The server can't read it. Stopping sharing deletes it from the server.
+ * The server can't read it. Stopping sharing deletes it from the server (see unshare.ts).
  */
 import { Capacitor } from '@capacitor/core';
-import { LocalNotifications } from '@capacitor/local-notifications';
+import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
 import type { Forecast } from './engine/cycle';
 import { addDays, diffDays, localDateAt, todayISO } from './engine/dates';
+import { notify } from './notify';
 import type { AppData, ISO } from './types';
 import type { Phase } from './engine/cycle';
 
 export const API = 'https://sakhi-share.onrender.com';
 export const WEB = 'https://sakhi-e3l0.onrender.com';
+export const PRIVACY_URL = WEB + '/privacy.html';
 
 /** Stored inside her encrypted settings. */
 export interface PartnerShare { id: string; key: string; token: string; phase: boolean; fertile: boolean; mood: boolean; note?: string; since: string; noteWidget?: boolean }
@@ -83,9 +85,6 @@ export async function createShare(status: SharedStatus): Promise<{ id: string; k
 export async function pushShare(sh: PartnerShare, status: SharedStatus): Promise<boolean> {
   const r = await call('/api/shares/' + sh.id, { method: 'PUT', headers: { authorization: 'Bearer ' + sh.token }, body: JSON.stringify({ blob: await seal(sh.key, status) }) });
   return r.ok;
-}
-export async function stopShare(sh: PartnerShare): Promise<void> {
-  await call('/api/shares/' + sh.id, { method: 'DELETE', headers: { authorization: 'Bearer ' + sh.token } }).catch(() => {});
 }
 
 /** The invite: a link that opens the partner view on the web, and works as a code in the app. */
@@ -160,16 +159,16 @@ export async function partnerNotify(prev: SharedStatus | undefined, s: SharedSta
   if (perm.display !== 'granted') return;
   await clearPartnerNotes();
   const n = who(s), p = poss(s);
-  const list = [];
-  if (s.periodNow && !prev?.periodNow) list.push({ id: 900, title: 'Sakhi', body: `${p} period started. A little extra care goes a long way.`, schedule: { at: new Date(Date.now() + 1500) } });
+  const list: LocalNotificationSchema[] = [];
+  if (s.periodNow && !prev?.periodNow) list.push({ id: 900, title: 'Sakhi', body: `${p} period started. A little extra care goes a long way.` });
   if (!s.periodNow && s.next && !s.pregnant) {
     const two = localDateAt(addDays(s.next.date, -2), '10:00');
     const day = localDateAt(s.next.date, '09:00');
     if (two.getTime() > Date.now()) list.push({ id: 901, title: 'Sakhi', body: `${p} period is expected in about 2 days.`, schedule: { at: two, allowWhileIdle: true } });
     if (day.getTime() > Date.now()) list.push({ id: 902, title: 'Sakhi', body: `${p} period may start today.`, schedule: { at: day, allowWhileIdle: true } });
   }
-  if (s.note && s.note !== prev?.note) list.push({ id: 903, title: `${n} sent a note`, body: s.note, schedule: { at: new Date(Date.now() + 2500) } });
-  if (list.length) await LocalNotifications.schedule({ notifications: list });
+  if (s.note && s.note !== prev?.note) list.push({ id: 903, title: `${n} sent a note`, body: s.note });
+  await notify(list);
 }
 
 export async function setPartnerWidget(s: SharedStatus | null) {

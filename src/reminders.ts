@@ -1,6 +1,7 @@
 /** Local (on-device) notifications. Rescheduled whenever data or settings change. */
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
+import { notify } from './notify';
 import type { AppData } from './types';
 import type { Forecast } from './engine/cycle';
 import { addDays, localDateAt } from './engine/dates';
@@ -74,7 +75,7 @@ export async function reschedule(data: AppData, f: Forecast) {
     const list = buildNotifications(data, f);
     if (!list.length) return;
     if (!(await ensurePermission())) return;
-    await LocalNotifications.schedule({ notifications: list });
+    await notify(list);
   } catch (e) {
     console.warn('reminder scheduling failed', e);
   }
@@ -93,11 +94,11 @@ export async function permissionState(): Promise<PermState> {
   return p.display === 'granted' ? 'granted' : p.display === 'denied' ? 'denied' : 'prompt';
 }
 
-/** Fires one notification a few seconds from now, so the user can see reminders work. */
+/** Shows one notification now, so the user can see reminders work. */
 export async function sendTest(lang: AppData['settings']['lang']): Promise<PermState> {
   if (!native()) return 'web';
   if (!(await ensurePermission())) return 'denied';
   const t = makeT(lang);
-  await LocalNotifications.schedule({ notifications: [{ id: 9, title: t('app_name'), body: t('n_test'), schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true } }] });
+  await notify([{ id: 9, title: t('app_name'), body: t('n_test') }]);
   return 'granted';
 }

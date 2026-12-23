@@ -7,6 +7,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
+import { notify } from './notify';
 import { API, b64u, open, seal } from './partner';
 
 export type Side = 'her' | 'partner';
@@ -177,9 +178,8 @@ export async function notifyRoom(fresh: RoomItem[], me: Side, names: Partial<Rec
   if (perm?.display !== 'granted') return;
   const last = them[them.length - 1];
   const who = names[last.from] || (last.from === 'her' ? 'She' : 'Your partner');
-  await LocalNotifications.schedule({ notifications: [{
+  await notify([{
     id: 910, title: last.k === 'msg' ? who : 'Sakhi',
     body: them.length > 1 ? `${describe(last, who)} (+${them.length - 1} more)` : describe(last, who),
-    schedule: { at: new Date(Date.now() + 800) },
-  }] }).catch(() => {});
+  }]).catch(() => {});
 }
