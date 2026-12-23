@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { buildForecast, isHormonal } from '../engine/cycle';
 import { addDays, todayISO } from '../engine/dates';
 import { fmtDate, makeT } from '../i18n';
-import { CONDITIONS, CONTRACEPTION, FLOWS_Q, GOALS, PAIN_Q, REGULARITY, SIGNS, STAGES, USUAL_MOODS, USUAL_SYMPTOMS } from '../profileOptions';
+import { birthYears, CONDITIONS, CONTRACEPTION, FLOWS_Q, GOALS, PAIN_Q, REGULARITY, SIGNS, STAGES, USUAL_MOODS, USUAL_SYMPTOMS } from '../profileOptions';
 import { ensurePermission } from '../reminders';
 import { PrivacyLink } from './common';
 import { defaultSettings, type AppData, type DayLog, type Lang, type Profile, type Reminders } from '../types';
@@ -207,7 +207,7 @@ export function Onboarding({ initialLang, onDone, onPartner }: { initialLang: La
             <label htmlFor="ob-year" className="ob-label">Birth year</label>
             <select id="ob-year" className="ob-input" value={birthYear ?? ''} onChange={(e) => setBirthYear(e.target.value ? +e.target.value : null)}>
               <option value="">Choose a year</option>
-              {Array.from({ length: 50 }, (_, i) => year - 10 - i).map((y) => <option key={y} value={y}>{y}</option>)}
+              {birthYears(year).map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
           </div>
         </Q>

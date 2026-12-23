@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { localDigits } from '../i18n';
 import type { Profile, Reminders, Settings } from '../types';
-import { CONDITIONS, CONTRACEPTION, FLOWS_Q, PAIN_Q, REGULARITY, STAGES } from '../profileOptions';
+import { birthYears, CONDITIONS, CONTRACEPTION, FLOWS_Q, PAIN_Q, REGULARITY, STAGES } from '../profileOptions';
 import { sendTest } from '../reminders';
 import * as vault from '../vault';
 import { bioDisable, bioEnable, bioStatus } from '../biometric';
@@ -125,7 +125,7 @@ export function SettingsView({ onChangePin, onDeleteAll }: {
         <Row label="Birth year">
           <select className="input" value={pf.birthYear ?? ''} onChange={(e) => setP({ birthYear: e.target.value ? +e.target.value : undefined })}>
             <option value="">Not set</option>
-            {Array.from({ length: 50 }, (_, i) => year - 10 - i).map((y) => <option key={y} value={y}>{y}</option>)}
+            {birthYears(year).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </Row>
         <Row label="How regular"><Sel value={pf.regularity} opts={REGULARITY} onChange={(regularity) => setP({ regularity })} /></Row>

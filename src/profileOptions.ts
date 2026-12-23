@@ -66,3 +66,7 @@ export const SIGNS: ['bbt' | 'lh' | 'mucus', string, string][] = [
   ['lh', 'Ovulation tests', 'LH strips from a pharmacy'],
   ['mucus', 'Cervical mucus', 'Noticing discharge changes through the month'],
 ];
+
+/** Sakhi is for ages 13 and up. Keep in step with public/privacy.html. */
+export const MIN_AGE = 13;
+export const birthYears = (year: number): number[] => Array.from({ length: 50 }, (_, i) => year - MIN_AGE - i);
