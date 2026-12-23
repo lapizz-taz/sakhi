@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakhi period tracker</title>
+<meta name="description" content="Sakhi is a private period tracker. See when your next period is due, log symptoms and moods, and keep your logs encrypted on your own phone. No account, no ads.">
+<meta name="theme-color" content="#dcacf4">
+<meta property="og:title" content="Sakhi period tracker">
+<meta property="og:description" content="See when your next period is due. Your logs stay encrypted on your phone.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="hero">
+  <header class="wrap">
+    <a class="logo" href="#main"><img src="img/icon.svg" alt="" width="36" height="36">Sakhi</a>
+    <nav aria-label="Main">
+      <a href="#cycle">Your cycle</a>
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#questions">Questions</a>
+    </nav>
+  </header>
+  <main id="main" class="wrap">
+    <div class="intro">
+      <h1>The period tracker that keeps your secrets</h1>
+      <p>See when your next period is due, log how you feel, and spot what is normal for you. Your logs stay on your phone, locked with your PIN.</p>
+      <div class="cta">
+        <a class="btn" href="https://sakhi-e3l0.onrender.com/">Open the web app</a>
+        <span>Android app coming to Google Play</span>
+      </div>
+    </div>
+    <div class="screens">
+      <img class="back" src="img/calendar.webp" width="780" height="1600" alt="Sakhi calendar for December, with period, fertile and ovulation days marked">
+      <img class="front" src="img/today.webp" width="780" height="1600" alt="Sakhi home screen: cycle day 12, next period 10 January, ovulation 28 December">
+    </div>
+  </main>
+</div>
+
+<section id="cycle" class="cycle">
+  <div class="wrap">
+    <h2>One cycle, four phases</h2>
+    <p class="lead">Drag along a typical 28-day cycle. Sakhi works out the same thing from your own dates, so your phases can be longer or shorter.</p>
+    <div class="strip">
+      <div id="days" aria-hidden="true"></div>
+      <input id="day" type="range" min="1" max="28" value="12" aria-label="Cycle day">
+    </div>
+    <div class="phase">
+      <p id="count"><b>Day 12</b><span>Follicular phase</span></p>
+      <p id="about">Oestrogen climbs as follicles mature. Energy and mood usually lift.</p>
+      <p id="next">Next period in about 17 days</p>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="features">
+  <div class="wrap">
+    <article>
+      <div class="shot"><img loading="lazy" src="img/log.webp" width="780" height="1600" alt="Daily log with buttons for flow, symptoms, mood and discharge"></div>
+      <h3>Log a day in a few taps</h3>
+      <p>Flow, symptoms, mood, sleep, temperature, medicines and a private note. Fill in only what you want.</p>
+    </article>
+    <article>
+      <div class="shot"><img loading="lazy" src="img/reports.webp" width="780" height="1600" alt="Reports screen showing average cycle of 29 days and a chart of recent cycles"></div>
+      <h3>See your own pattern</h3>
+      <p>Average cycle, usual range and what you log most. Save it as a one-page summary to show your doctor.</p>
+    </article>
+    <article>
+      <div class="shot"><img loading="lazy" src="img/partner.webp" width="780" height="1600" alt="Partner view showing that her period is in 18 days, with tips on how to help"></div>
+      <h3>Tell your partner, if you like</h3>
+      <p>They see when your period is due and how to help. You can swap notes, doodles and small games, and stop at any time.</p>
+    </article>
+  </div>
+</section>
+
+<section id="privacy" class="privacy">
+  <div class="wrap">
+    <div>
+      <h2>Your body, your phone, your PIN</h2>
+      <p class="lead">There is no account to make, no ads and no tracking. If you forget your PIN, even we cannot open your logs.</p>
+      <a class="btn light" href="https://sakhi-e3l0.onrender.com/privacy.html">Read the privacy policy</a>
+    </div>
+    <div class="where">
+      <div>
+        <h3>Stays on your phone</h3>
+        <ul><li>Your full log and calendar</li><li>Diary notes</li><li>Reports and predictions</li><li>Your PIN</li></ul>
+      </div>
+      <div>
+        <h3>Leaves only if you choose</h3>
+        <ul><li>What you share with a partner, encrypted before it is sent</li><li>Questions to Ask Sakhi, the optional AI chat, with a short health summary</li><li>Backups and doctor summaries you send yourself</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="read">
+  <div class="wrap">
+    <h2>Plain answers, inside the app</h2>
+    <p class="lead">Seven guides written from trusted medical sources, to read offline.</p>
+    <ul id="guides">
+      <li>Period problems A to Z</li>
+      <li>Is my cycle normal?</li>
+      <li>Period pain and heavy bleeding</li>
+      <li>Ovulation and your fertile window</li>
+      <li>PMS and PMDD</li>
+      <li>PCOS and irregular periods</li>
+      <li>Pads, tampons, cups and period underwear</li>
+    </ul>
+  </div>
+</section>
+
+<section id="questions" class="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div>
+      <details open><summary>Can I use Sakhi as birth control?</summary><p>No. Predictions are estimates from the dates you log. Do not use them to prevent pregnancy.</p></details>
+      <details><summary>What if I forget my PIN?</summary><p>Nobody can recover it, including us. You would erase the app and start again, or restore a backup if you still know the PIN it was made with.</p></details>
+      <details><summary>Does it work without internet?</summary><p>Yes. In the Android app, tracking, predictions, reports and guides all work offline. Only partner sharing and Ask Sakhi need internet.</p></details>
+      <details><summary>My periods are irregular. Will it help?</summary><p>Yes, but dates will be less exact. Sakhi shows a range instead of a single day, and widens it when your cycles vary.</p></details>
+      <details><summary>Is there an iPhone app?</summary><p>Not yet. You can use the web app in your browser. Your logs are kept in that browser, so make a backup before clearing its data.</p></details>
+      <details><summary>Who is it for?</summary><p>Anyone aged 13 or older who has periods, or a partner who has been invited.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="end">
+  <div class="wrap">
+    <h2>Start with your last period</h2>
+    <p class="lead">That one date is enough for a first estimate.</p>
+    <a class="btn" href="https://sakhi-e3l0.onrender.com/">Open the web app</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p class="logo"><img src="img/icon.svg" alt="" width="32" height="32">Sakhi</p>
+    <p>Sakhi is not a medical device and does not diagnose, treat, cure or prevent any medical condition. For medical concerns, talk to a qualified health professional. App pictures show sample data.</p>
+    <nav aria-label="Footer"><a href="https://sakhi-e3l0.onrender.com/privacy.html">Privacy policy</a><a href="https://sakhi-e3l0.onrender.com/">Web app</a></nav>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
