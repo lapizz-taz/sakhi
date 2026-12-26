@@ -109,7 +109,7 @@ const en: Dict = {
   privacy_4: 'Cloud backup is turned off for this app.',
   delete_all: 'Delete all data', delete_confirm: 'Every log and setting on this phone will be erased for good. If you share with a partner, the shared copy on the server is deleted too. If you are offline, that happens the next time you open Sakhi with internet. Type DELETE to confirm.',
   about: 'About', disclaimer_title: 'Important',
-  disclaimer_full: 'Sakhi estimates your phases, fertile window and next period from the data you log. These are estimates, not facts. Do not use Sakhi as birth control or to prevent pregnancy, and do not use it to diagnose or treat any condition. For medical concerns, talk to a qualified health professional.',
+  disclaimer_full: 'Sakhi is not a medical device and does not diagnose, treat, cure or prevent any medical condition. It estimates your phases, fertile window and next period from the data you log. These are estimates, not facts. Do not use Sakhi as birth control or to prevent pregnancy, and do not use it to diagnose or treat any condition. For medical concerns, talk to a qualified health professional.',
   version: 'Version',
   // lock / onboarding
   enter_pin: 'Enter your PIN', wrong_pin: 'Wrong PIN', try_again_in: 'Too many attempts. Try again in {n} s.',

@@ -15,15 +15,20 @@ export async function shareFile(name: string, text: string, mime: string, title:
   await Share.share({ title, files: [res.uri], dialogTitle: title });
 }
 
+/** Set while the file picker is open. Coming back from it before this time does not lock the app, or the chosen file would be lost. */
+export const picking = { until: 0 };
+
 export function pickTextFile(accept: string): Promise<string | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = accept;
+    // Android greys out file types it does not know, such as .sakhi, so the picker there shows every file.
+    if (!Capacitor.isNativePlatform()) input.accept = accept;
     input.onchange = async () => {
       const f = input.files?.[0];
       resolve(f ? await f.text() : null);
     };
+    picking.until = Date.now() + 5 * 60e3;
     input.click();
   });
 }

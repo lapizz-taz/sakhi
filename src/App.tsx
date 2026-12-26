@@ -23,6 +23,10 @@ import { PartnerHome, PartnerJoin } from './ui/Partner';
 import { buildStatus, getLink, parseInvite, pushShare, setLink } from './partner';
 import { isStopped, rememberShare, unshareOnErase, watchPending } from './unshare';
 import { bioDisable, bioStatus, bioUnlock } from './biometric';
+import { picking } from './files';
+
+/** Text fields save when they lose focus. Call this before closing a screen in a way that would skip that (Back button, leaving the app). */
+const commitInput = () => (document.activeElement as HTMLElement | null)?.blur();
 
 type State =
   | { k: 'loading' }
@@ -210,10 +214,12 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
   const lockRef = useRef(onLock);
   lockRef.current = async () => { await vault.save(session, data); onLock(); };
   useEffect(() => {
-    const onHide = () => { hiddenAt.current = Date.now(); };
+    const onHide = () => { commitInput(); hiddenAt.current = Date.now(); };
     const onShow = () => {
       setToday(todayISO());
-      if (hiddenAt.current != null && Date.now() - hiddenAt.current >= Math.max(1500, data.settings.autoLockSec * 1000)) lockRef.current();
+      const fromPicker = Date.now() < picking.until;
+      picking.until = 0;
+      if (!fromPicker && hiddenAt.current != null && Date.now() - hiddenAt.current >= Math.max(1500, data.settings.autoLockSec * 1000)) lockRef.current();
       hiddenAt.current = null;
     };
     const vis = () => (document.hidden ? onHide() : onShow());
@@ -228,6 +234,7 @@ function Main({ session: initialSession, initial, onLock, onErase, onLangChange 
   // Android back button: close sheet → go to Today → exit.
   const backRef = useRef<() => void>(() => {});
   backRef.current = () => {
+    commitInput();
     if (logDay) setLogDay(null);
     else if (tab !== 'today') setTab('today');
     else CapApp.exitApp();
